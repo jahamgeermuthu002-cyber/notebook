@@ -36,10 +36,16 @@ let activeDashboardPeriod = "daily";
 let activeCustomRange = null;
 const defaultDashboardCharts = {
   cashflow: { enabled: true, type: "area" },
-  spending: { enabled: true, type: "doughnut" }
+  spending: { enabled: true, type: "doughnut" },
+  instances: []
+};
+const dashboardChartDefinitions = {
+  cashflow: { label: "Cash flow", types: [["area", "Area"], ["line", "Line"], ["bar", "Bar"]] },
+  spending: { label: "Spending by category", types: [["doughnut", "Doughnut"], ["pie", "Pie"], ["bar", "Bar"]] }
 };
 let dashboardCharts = structuredClone(defaultDashboardCharts);
 let dashboardWidgetHeights = {};
+let dashboardWidgetWidths = {};
 let completingTaskIndex = null;
 
 const spendingCategories = [
@@ -216,7 +222,9 @@ function enterDashboard(name) {
   stickyNotes = JSON.parse(localStorage.getItem(`notebook-notes-${currentUser.uid}`) || "null") || [];
   const savedDashboardCharts = JSON.parse(localStorage.getItem(`notebook-dashboard-charts-${currentUser.uid}`) || "null");
   dashboardCharts = normalizeDashboardCharts(savedDashboardCharts);
+  renderDashboardChartInstances();
   dashboardWidgetHeights = JSON.parse(localStorage.getItem(`notebook-dashboard-heights-${currentUser.uid}`) || "null") || {};
+  dashboardWidgetWidths = JSON.parse(localStorage.getItem(`notebook-dashboard-widths-${currentUser.uid}`) || "null") || {};
   applyDashboardCharts();
   applyDashboardWidgetHeights();
   ensureCurrentMonthlyPayments();
@@ -243,7 +251,54 @@ document.querySelectorAll(".nav-item[data-view]").forEach((button) => {
 });
 document.querySelectorAll("[data-view-target]").forEach((button) => button.addEventListener("click", () => switchView(button.dataset.viewTarget)));
 
+const mobileNavigation = document.querySelector("#mobile-navigation");
+const mobileMenuToggle = document.querySelector("#mobile-menu-toggle");
+const mobileNavBackdrop = document.querySelector("#mobile-nav-backdrop");
+const mobileNavigationMediaQuery = window.matchMedia("(max-width: 620px)");
+
+mobileNavigation.inert = mobileNavigationMediaQuery.matches;
+mobileNavigation.setAttribute("aria-hidden", String(mobileNavigationMediaQuery.matches));
+
+mobileMenuToggle.addEventListener("click", () => {
+  const isOpen = mobileNavigation.classList.toggle("mobile-open");
+  mobileNavBackdrop.hidden = !isOpen;
+  document.body.classList.toggle("mobile-menu-open", isOpen);
+  mobileNavigation.inert = !isOpen;
+  mobileNavigation.setAttribute("aria-hidden", String(!isOpen));
+  mobileMenuToggle.setAttribute("aria-expanded", String(isOpen));
+  mobileMenuToggle.setAttribute("aria-label", isOpen ? "Close navigation" : "Open navigation");
+  if (isOpen) mobileNavigation.querySelector(".nav-item.active")?.focus();
+});
+
+mobileNavBackdrop.addEventListener("click", () => closeMobileNavigation());
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") closeMobileNavigation();
+});
+window.addEventListener("resize", () => {
+  if (!mobileNavigationMediaQuery.matches) {
+    closeMobileNavigation(false);
+  } else if (!mobileNavigation.classList.contains("mobile-open")) {
+    mobileNavigation.inert = true;
+    mobileNavigation.setAttribute("aria-hidden", "true");
+  }
+});
+
+function closeMobileNavigation(restoreFocus = true) {
+  const wasOpen = mobileNavigation.classList.contains("mobile-open");
+  mobileNavigation.classList.remove("mobile-open");
+  mobileNavBackdrop.hidden = true;
+  document.body.classList.remove("mobile-menu-open");
+  mobileNavigation.inert = mobileNavigationMediaQuery.matches;
+  mobileNavigation.setAttribute("aria-hidden", String(mobileNavigationMediaQuery.matches));
+  mobileMenuToggle.setAttribute("aria-expanded", "false");
+  mobileMenuToggle.setAttribute("aria-label", "Open navigation");
+  if (wasOpen && restoreFocus && mobileNavigationMediaQuery.matches) {
+    mobileMenuToggle.focus();
+  }
+}
+
 function switchView(view) {
+  closeMobileNavigation();
   document.querySelectorAll(".nav-item").forEach((item) => item.classList.toggle("active", item.dataset.view === view));
   document.querySelectorAll(".view").forEach((panel) => panel.classList.remove("active"));
   document.querySelector(`#view-${view}`).classList.add("active");
@@ -397,17 +452,63 @@ function renderDashboard(period, customRange) {
   document.querySelector("#spending-total").textContent = formatCompactMoney(expense);
   if (!document.querySelector('[data-dashboard-widget="cashflow"]').hidden) drawCashflowChart(chartData);
   if (!document.querySelector('[data-dashboard-widget="spending"]').hidden) drawSpendingChart();
+  document.querySelectorAll(".dashboard-chart-instance").forEach((widget) => {
+    const instance = dashboardCharts.instances.find((chart) => chart.id === widget.dataset.chartInstanceId);
+    if (!instance) return;
+    if (instance.chart === "cashflow") {
+      drawCashflowChart(chartData, instance.type, widget.querySelector("[data-chart-instance-canvas]"));
+    } else {
+      widget.querySelector("[data-spending-total]").textContent = formatCompactMoney(expense);
+      drawSpendingChart(
+        widget.querySelector("[data-chart-instance-canvas]"),
+        instance.type,
+        widget.querySelector("[data-spending-category-list]")
+      );
+    }
+  });
 }
 
 function normalizeDashboardCharts(saved) {
   const charts = structuredClone(defaultDashboardCharts);
-  for (const [name, types] of Object.entries({ cashflow: ["area", "line", "bar"], spending: ["doughnut", "pie", "bar"] })) {
+  for (const [name, definition] of Object.entries(dashboardChartDefinitions)) {
     const stored = saved?.[name];
     if (!stored) continue;
     charts[name].enabled = Boolean(stored.enabled);
-    if (types.includes(stored.type)) charts[name].type = stored.type;
+    if (definition.types.some(([type]) => type === stored.type)) charts[name].type = stored.type;
   }
+  const instanceIds = new Set();
+  charts.instances = (Array.isArray(saved?.instances) ? saved.instances : [])
+    .filter((instance) => instance && dashboardChartDefinitions[instance.chart]?.types.some(([type]) => type === instance.type))
+    .map((instance) => {
+      let id = typeof instance.id === "string" && /^[a-z0-9-]+$/i.test(instance.id)
+        ? instance.id
+        : createDashboardChartInstanceId();
+      while (instanceIds.has(id)) id = createDashboardChartInstanceId();
+      instanceIds.add(id);
+      return { id, chart: instance.chart, type: instance.type };
+    });
   return charts;
+}
+
+function createDashboardChartInstanceId() {
+  return `chart-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+function renderDashboardChartInstances() {
+  const dashboardGrid = document.querySelector(".dashboard-grid");
+  dashboardGrid.querySelectorAll(".dashboard-chart-instance").forEach((widget) => widget.remove());
+  dashboardCharts.instances.forEach((instance) => {
+    const label = dashboardChartDefinitions[instance.chart].label;
+    const widget = document.createElement("article");
+    widget.className = `chart-card ${instance.chart}-card dashboard-widget dashboard-chart-instance`;
+    widget.dataset.dashboardWidget = `chart-${instance.id}`;
+    widget.dataset.chartKind = instance.chart;
+    widget.dataset.chartInstanceId = instance.id;
+    widget.innerHTML = instance.chart === "cashflow"
+      ? `<div class="card-heading"><div><p>${label}</p><h2>Income vs. expenses</h2></div><div class="chart-legend"><span><i class="income-dot"></i>Income</span><span><i class="expense-dot"></i>Expense</span></div></div><canvas data-chart-instance-canvas height="260"></canvas><button class="widget-resize-handle" type="button" data-widget-resize aria-label="Resize ${label} chart widget"></button>`
+      : `<div class="card-heading"><div><p>${label}</p><h2>By category</h2></div></div><div class="donut-wrap"><canvas data-chart-instance-canvas width="190" height="190"></canvas><div class="donut-center"><strong data-spending-total></strong><span>Total</span></div></div><div class="category-list" data-spending-category-list></div><button class="widget-resize-handle" type="button" data-widget-resize aria-label="Resize ${label} chart widget"></button>`;
+    dashboardGrid.insertBefore(widget, dashboardGrid.querySelector(".goals-card"));
+  });
 }
 
 function applyDashboardCharts() {
@@ -420,6 +521,8 @@ function applyDashboardCharts() {
 function saveDashboardCharts() {
   localStorage.setItem(`notebook-dashboard-charts-${currentUser.uid}`, JSON.stringify(dashboardCharts));
   applyDashboardCharts();
+  renderDashboardChartInstances();
+  applyDashboardWidgetHeights();
   renderDashboardChartSettings();
   if (document.querySelector("#view-dashboard").classList.contains("active")) {
     renderDashboard(activeDashboardPeriod, activeCustomRange);
@@ -429,66 +532,117 @@ function saveDashboardCharts() {
 function renderDashboardChartSettings() {
   const settings = document.querySelector("#dashboard-chart-settings");
   if (!settings) return;
-  const chartDefinitions = {
-    cashflow: { label: "Cash flow", types: [["area", "Area"], ["line", "Line"], ["bar", "Bar"]] },
-    spending: { label: "Spending by category", types: [["doughnut", "Doughnut"], ["pie", "Pie"], ["bar", "Bar"]] }
-  };
-  settings.innerHTML = Object.entries(chartDefinitions)
+  const chartControls = Object.entries(dashboardChartDefinitions)
     .filter(([name]) => dashboardCharts[name].enabled)
-    .map(([name, chart]) => `<div class="dashboard-chart-setting"><div><strong>${chart.label}</strong><span>Choose how this chart appears</span></div><select data-chart-type="${name}" aria-label="${chart.label} chart style">${chart.types.map(([value, label]) => `<option value="${value}" ${dashboardCharts[name].type === value ? "selected" : ""}>${label}</option>`).join("")}</select><button class="table-action delete-action" type="button" data-remove-dashboard-chart="${name}">Remove</button></div>`)
-    .join("") || '<p class="empty-chart-settings">No charts on the dashboard. Add one above.</p>';
+    .map(([name, definition]) => ({
+      id: null,
+      chart: name,
+      label: definition.label,
+      type: dashboardCharts[name].type
+    }));
+  const instanceCounts = Object.fromEntries(Object.keys(dashboardChartDefinitions)
+    .map((name) => [name, dashboardCharts[name].enabled ? 1 : 0]));
+  dashboardCharts.instances.forEach((instance) => {
+    instanceCounts[instance.chart] += 1;
+    chartControls.push({
+      id: instance.id,
+      chart: instance.chart,
+      label: `${dashboardChartDefinitions[instance.chart].label} ${instanceCounts[instance.chart]}`,
+      type: instance.type
+    });
+  });
+  settings.innerHTML = chartControls.map((chart) => {
+    const definition = dashboardChartDefinitions[chart.chart];
+    const selectorAttribute = chart.id
+      ? `data-chart-instance-type="${escapeHtml(chart.id)}"`
+      : `data-chart-type="${chart.chart}"`;
+    const removeAttribute = chart.id
+      ? `data-remove-chart-instance="${escapeHtml(chart.id)}"`
+      : `data-remove-dashboard-chart="${chart.chart}"`;
+    return `<div class="dashboard-chart-setting"><div><strong>${chart.label}</strong><span>Choose how this chart appears</span></div><select ${selectorAttribute} aria-label="${chart.label} chart style">${definition.types.map(([value, label]) => `<option value="${value}" ${chart.type === value ? "selected" : ""}>${label}</option>`).join("")}</select><button class="table-action delete-action" type="button" ${removeAttribute}>Remove</button></div>`;
+  }).join("") || '<p class="empty-chart-settings">No charts on the dashboard. Add one above.</p>';
 
   const addSelect = document.querySelector("#add-dashboard-chart");
   const addButton = document.querySelector("#add-chart-to-dashboard");
-  const available = Object.keys(chartDefinitions).filter((name) => !dashboardCharts[name].enabled);
-  [...addSelect.options].forEach((option) => {
-    option.disabled = dashboardCharts[option.value].enabled;
-  });
-  if (available.length) addSelect.value = available[0];
-  addSelect.disabled = available.length === 0;
-  addButton.disabled = available.length === 0;
-  addButton.textContent = available.length ? "Add chart" : "All charts added";
+  addSelect.value ||= Object.keys(dashboardChartDefinitions)[0];
+  addSelect.disabled = false;
+  addButton.disabled = false;
+  addButton.textContent = "Add chart";
 }
 
 document.querySelector("#dashboard-chart-settings").addEventListener("change", (event) => {
   const select = event.target.closest("[data-chart-type]");
-  if (!select) return;
-  dashboardCharts[select.dataset.chartType].type = select.value;
+  const instanceSelect = event.target.closest("[data-chart-instance-type]");
+  if (select) {
+    dashboardCharts[select.dataset.chartType].type = select.value;
+  } else if (instanceSelect) {
+    const instance = dashboardCharts.instances.find((chart) => chart.id === instanceSelect.dataset.chartInstanceType);
+    if (!instance) return;
+    instance.type = instanceSelect.value;
+  } else {
+    return;
+  }
   saveDashboardCharts();
 });
 
 document.querySelector("#dashboard-chart-settings").addEventListener("click", (event) => {
   const button = event.target.closest("[data-remove-dashboard-chart]");
-  if (!button) return;
-  dashboardCharts[button.dataset.removeDashboardChart].enabled = false;
+  const instanceButton = event.target.closest("[data-remove-chart-instance]");
+  if (button) {
+    dashboardCharts[button.dataset.removeDashboardChart].enabled = false;
+  } else if (instanceButton) {
+    dashboardCharts.instances = dashboardCharts.instances.filter((instance) => instance.id !== instanceButton.dataset.removeChartInstance);
+  } else {
+    return;
+  }
   saveDashboardCharts();
 });
 
 document.querySelector("#add-chart-to-dashboard").addEventListener("click", () => {
   const name = document.querySelector("#add-dashboard-chart").value;
-  if (!name || dashboardCharts[name]?.enabled === undefined) return;
-  dashboardCharts[name].enabled = true;
+  if (!dashboardChartDefinitions[name]) return;
+  let id = createDashboardChartInstanceId();
+  while (dashboardCharts.instances.some((instance) => instance.id === id)) id = createDashboardChartInstanceId();
+  dashboardCharts.instances.push({
+    id,
+    chart: name,
+    type: dashboardCharts[name].type
+  });
   saveDashboardCharts();
 });
 
 function applyDashboardWidgetHeights() {
   document.querySelectorAll(".dashboard-widget").forEach((widget) => {
     const name = widget.dataset.dashboardWidget;
+    const chartKind = widget.dataset.chartKind || name;
     if (!window.matchMedia("(max-width: 620px)").matches) {
       widget.style.height = "";
-      if (name === "spending") {
+      widget.style.width = "";
+      if (chartKind === "spending") {
         widget.querySelector(".donut-wrap").style.width = "";
         widget.querySelector(".donut-wrap").style.height = "";
       }
       return;
     }
     const height = Number(dashboardWidgetHeights[name]);
-    if (!Number.isFinite(height) || height <= 0) return;
-    const minimumHeight = name === "cashflow" ? 245 : name === "spending" ? 260 : 170;
-    const boundedHeight = Math.max(minimumHeight, Math.min(720, height));
-    widget.style.height = `${boundedHeight}px`;
-    if (name === "spending") {
-      const chartSize = Math.max(108, Math.min(190, Math.round(boundedHeight * .48)));
+    const minimumHeight = chartKind === "cashflow" ? 245 : chartKind === "spending" ? 260 : 170;
+    const hasSavedHeight = Number.isFinite(height) && height > 0;
+    if (hasSavedHeight) {
+      const boundedHeight = Math.max(minimumHeight, Math.min(720, height));
+      widget.style.height = `${boundedHeight}px`;
+    } else {
+      widget.style.height = "";
+    }
+    const savedWidth = Number(dashboardWidgetWidths[name]);
+    const availableWidth = widget.parentElement.clientWidth;
+    if (Number.isFinite(savedWidth) && savedWidth > 0 && availableWidth > 0) {
+      const minimumWidth = Math.min(220, availableWidth);
+      widget.style.width = `${Math.max(minimumWidth, Math.min(availableWidth, savedWidth * availableWidth))}px`;
+    } else {
+      widget.style.width = "";
+    }
+    if (chartKind === "spending" && hasSavedHeight) {
+      const chartSize = Math.max(108, Math.min(190, Math.round(Math.max(minimumHeight, Math.min(720, height)) * .48)));
       const donut = widget.querySelector(".donut-wrap");
       donut.style.width = `${chartSize}px`;
       donut.style.height = `${chartSize}px`;
@@ -496,39 +650,49 @@ function applyDashboardWidgetHeights() {
   });
 }
 
-document.querySelectorAll("[data-widget-resize]").forEach((handle) => {
-  handle.addEventListener("pointerdown", (event) => {
-    if (!window.matchMedia("(max-width: 620px)").matches) return;
-    event.preventDefault();
-    const widget = handle.closest(".dashboard-widget");
-    const name = widget.dataset.dashboardWidget;
-    const initialHeight = widget.getBoundingClientRect().height;
-    const startY = event.clientY;
-    const minimumHeight = name === "cashflow" ? 245 : name === "spending" ? 260 : 170;
-    const maximumHeight = 720;
-    handle.setPointerCapture(event.pointerId);
-    const onMove = (moveEvent) => {
-      const height = Math.round(Math.max(minimumHeight, Math.min(maximumHeight, initialHeight + moveEvent.clientY - startY)));
-      widget.style.height = `${height}px`;
-      if (name === "spending") {
-        const chartSize = Math.max(108, Math.min(190, Math.round(height * .48)));
-        const donut = widget.querySelector(".donut-wrap");
-        donut.style.width = `${chartSize}px`;
-        donut.style.height = `${chartSize}px`;
-      }
-    };
-    const onEnd = () => {
-      handle.removeEventListener("pointermove", onMove);
-      handle.removeEventListener("pointerup", onEnd);
-      handle.removeEventListener("pointercancel", onEnd);
-      dashboardWidgetHeights[name] = Math.round(widget.getBoundingClientRect().height);
-      localStorage.setItem(`notebook-dashboard-heights-${currentUser.uid}`, JSON.stringify(dashboardWidgetHeights));
-      if (name === "cashflow" || name === "spending") renderDashboard(activeDashboardPeriod, activeCustomRange);
-    };
-    handle.addEventListener("pointermove", onMove);
-    handle.addEventListener("pointerup", onEnd);
-    handle.addEventListener("pointercancel", onEnd);
-  });
+document.querySelector(".dashboard-grid").addEventListener("pointerdown", (event) => {
+  const handle = event.target.closest("[data-widget-resize]");
+  if (!handle || !window.matchMedia("(max-width: 620px)").matches) return;
+  event.preventDefault();
+  const widget = handle.closest(".dashboard-widget");
+  const name = widget.dataset.dashboardWidget;
+  const chartKind = widget.dataset.chartKind || name;
+  const initialHeight = widget.getBoundingClientRect().height;
+  const initialWidth = widget.getBoundingClientRect().width;
+  const availableWidth = widget.parentElement.clientWidth;
+  if (availableWidth <= 0) return;
+  const startY = event.clientY;
+  const startX = event.clientX;
+  const minimumHeight = chartKind === "cashflow" ? 245 : chartKind === "spending" ? 260 : 170;
+  const maximumHeight = 720;
+  const minimumWidth = Math.min(220, availableWidth);
+  handle.setPointerCapture(event.pointerId);
+  const onMove = (moveEvent) => {
+    const height = Math.round(Math.max(minimumHeight, Math.min(maximumHeight, initialHeight + moveEvent.clientY - startY)));
+    const width = Math.round(Math.max(minimumWidth, Math.min(availableWidth, initialWidth + moveEvent.clientX - startX)));
+    widget.style.height = `${height}px`;
+    widget.style.width = `${width}px`;
+    if (chartKind === "spending") {
+      const chartSize = Math.max(108, Math.min(190, Math.round(height * .48)));
+      const donut = widget.querySelector(".donut-wrap");
+      donut.style.width = `${chartSize}px`;
+      donut.style.height = `${chartSize}px`;
+    }
+  };
+  const onEnd = () => {
+    handle.removeEventListener("pointermove", onMove);
+    handle.removeEventListener("pointerup", onEnd);
+    handle.removeEventListener("pointercancel", onEnd);
+    dashboardWidgetHeights[name] = Math.round(widget.getBoundingClientRect().height);
+    localStorage.setItem(`notebook-dashboard-heights-${currentUser.uid}`, JSON.stringify(dashboardWidgetHeights));
+    dashboardWidgetWidths[name] = widget.getBoundingClientRect().width / availableWidth;
+    localStorage.setItem(`notebook-dashboard-widths-${currentUser.uid}`, JSON.stringify(dashboardWidgetWidths));
+    widget.style.width = `${dashboardWidgetWidths[name] * 100}%`;
+    if (chartKind === "cashflow" || chartKind === "spending") renderDashboard(activeDashboardPeriod, activeCustomRange);
+  };
+  handle.addEventListener("pointermove", onMove);
+  handle.addEventListener("pointerup", onEnd);
+  handle.addEventListener("pointercancel", onEnd);
 });
 
 function formatCompactMoney(value) {
@@ -538,8 +702,7 @@ function formatCompactMoney(value) {
     : formatMoney(value);
 }
 
-function drawCashflowChart(data) {
-  const canvas = document.querySelector("#cashflow-chart");
+function drawCashflowChart(data, chartType = dashboardCharts.cashflow.type, canvas = document.querySelector("#cashflow-chart")) {
   const rect = canvas.getBoundingClientRect();
   const dpr = window.devicePixelRatio || 1;
   const chartHeight = rect.height || 260;
@@ -549,7 +712,6 @@ function drawCashflowChart(data) {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, rect.width, chartHeight);
   const compact = rect.width < 380;
-  const chartType = dashboardCharts.cashflow.type;
   const left = compact ? 54 : 72, right = 12, top = compact ? 14 : 22, bottom = compact ? 28 : 38;
   const width = Math.max(0, rect.width - left - right);
   const height = chartHeight - top - bottom;
@@ -651,8 +813,11 @@ function drawCashflowChart(data) {
   });
 }
 
-function drawSpendingChart() {
-  const canvas = document.querySelector("#spending-chart");
+function drawSpendingChart(
+  canvas = document.querySelector("#spending-chart"),
+  chartType = dashboardCharts.spending.type,
+  categoryList = document.querySelector("#category-list")
+) {
   const size = canvas.getBoundingClientRect().width || 190;
   const dpr = window.devicePixelRatio || 1;
   canvas.width = size * dpr;
@@ -663,7 +828,6 @@ function drawSpendingChart() {
   const center = size / 2;
   const outerRadius = size * .36;
   const innerRadius = size * .23;
-  const chartType = dashboardCharts.spending.type;
   if (chartType === "bar") {
     const rowHeight = size / spendingCategories.length;
     spendingCategories.forEach((category, index) => {
@@ -691,7 +855,7 @@ function drawSpendingChart() {
       start += angle;
     });
   }
-  document.querySelector("#category-list").innerHTML = spendingCategories.map((item) => `<div class="category-item"><span><i style="background:${item.color}"></i>${item.name}</span><strong>${item.value}%</strong></div>`).join("");
+  categoryList.innerHTML = spendingCategories.map((item) => `<div class="category-item"><span><i style="background:${item.color}"></i>${item.name}</span><strong>${item.value}%</strong></div>`).join("");
 }
 
 function renderGoals() {
@@ -924,7 +1088,7 @@ function renderCredits() {
       const repayments = (credit.returns || []).map((repayment) =>
         `<div class="credit-repayment">${formatMoney(repayment.amount, currencyCode)} · ${escapeHtml(formatDateLabel(repayment.date))}</div>`
       ).join("") || '<span class="credit-no-repayments">No returns yet</span>';
-      return `<tr><td><strong>${escapeHtml(credit.name)}</strong></td><td>${escapeHtml(formatDateLabel(credit.date))}</td><td>${formatMoney(credit.amount, currencyCode)}</td><td><strong>${formatMoney(returned, currencyCode)} total</strong><div class="credit-repayment-history">${repayments}</div></td><td><strong>${formatMoney(balance, currencyCode)}</strong></td><td class="align-right credit-actions"><button class="table-action" data-credit-return="${index}" ${balance <= 0 ? "disabled" : ""}>Add return</button><button class="table-action edit-action" data-credit-edit="${index}">Edit</button><button class="table-action delete-action" data-credit-delete="${index}">Delete</button></td></tr>`;
+      return `<tr><td><span class="credit-mobile-label">Given to</span><strong>${escapeHtml(credit.name)}</strong></td><td><span class="credit-mobile-label">Date given</span>${escapeHtml(formatDateLabel(credit.date))}</td><td><span class="credit-mobile-label">Amount given</span>${formatMoney(credit.amount, currencyCode)}</td><td><span class="credit-mobile-label">Returned</span><strong>${formatMoney(returned, currencyCode)} total</strong><div class="credit-repayment-history">${repayments}</div></td><td><span class="credit-mobile-label">Balance</span><strong>${formatMoney(balance, currencyCode)}</strong></td><td class="align-right credit-actions"><span class="credit-mobile-label">Actions</span><button class="table-action" data-credit-return="${index}" ${balance <= 0 ? "disabled" : ""}>Add return</button><button class="table-action edit-action" data-credit-edit="${index}">Edit</button><button class="table-action delete-action" data-credit-delete="${index}">Delete</button></td></tr>`;
     }).join("")
     : '<tr><td colspan="6" class="credit-empty">No credits recorded. Add a credit to track repayments and balance.</td></tr>';
 }

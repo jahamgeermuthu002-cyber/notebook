@@ -59,6 +59,63 @@ dialog{width:min(440px,calc(100% - 32px));border:0;border-radius:16px;padding:0;
   .category-item{font-size:10px}
 }
 
+.topbar-heading{display:flex;align-items:center;gap:10px;min-width:0}
+.mobile-menu-toggle{display:none}
+.mobile-nav-backdrop{display:none}
+
+@media(max-width:620px){
+  body.mobile-menu-open{overflow:hidden}
+  .topbar-heading{gap:8px}
+  .topbar-heading h1{font-size:20px}
+  .mobile-menu-toggle{display:grid;flex:0 0 36px;width:36px;height:36px;place-items:center;border:1px solid #e2e5ec;border-radius:9px;background:#fff}
+  .menu-dots{width:4px;height:4px;border-radius:50%;background:#596174;box-shadow:0 -7px #596174,0 7px #596174}
+  .mobile-settings-link{display:none}
+  .topbar-actions .currency-select{max-width:56px;padding-right:5px;padding-left:5px}
+  .topbar-actions .add-button{padding:0 6px;font-size:10px}
+  .sidebar{position:fixed;z-index:31;top:0;right:auto;bottom:0;left:0;width:min(280px,86vw);height:100vh;height:100dvh;display:flex;flex-direction:column;align-items:stretch;padding:calc(22px + env(safe-area-inset-top)) 16px calc(18px + env(safe-area-inset-bottom));border-top:0;border-right:1px solid #e8ebf1;box-shadow:12px 0 36px rgba(23,33,54,.14);transform:translateX(-105%);transition:transform .22s ease}
+  .sidebar.mobile-open{transform:translateX(0)}
+  .sidebar-brand{display:flex;justify-content:flex-start;padding:8px 10px 28px}
+  .sidebar-bottom{display:block;width:100%;margin-top:auto}
+  .profile-mini div:last-child{display:flex}
+  .nav-list{width:100%;height:auto;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:5px}
+  .nav-item{width:100%;height:46px;flex-direction:row;justify-content:flex-start;gap:12px;border-radius:9px;padding:0 12px!important;font-size:14px;line-height:normal;text-align:left;white-space:nowrap}
+  .mobile-nav-backdrop:not([hidden]){position:fixed;z-index:30;inset:0;display:block;width:100%;height:100%;border:0;background:rgba(23,33,54,.38)}
+  .workspace{padding-bottom:calc(32px + env(safe-area-inset-bottom))}
+}
+
+.credit-mobile-label{display:none}
+.dashboard-chart-instance.cashflow-card canvas[data-chart-instance-canvas]{display:block;width:100%;height:260px}
+
+@media(max-width:620px){
+  .credit-toolbar>.add-button{align-self:stretch}
+  .credit-table-card{overflow:visible}
+  .credit-table-card table{display:block;min-width:0}
+  .credit-table-card thead{display:none}
+  .credit-table-card tbody{display:grid;gap:10px}
+  .credit-table-card tbody tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 12px;margin:0;border:1px solid #e8ebf2;border-radius:12px;padding:14px;background:#fff;box-shadow:0 3px 12px rgba(27,39,67,.035)}
+  .credit-table-card tbody td{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;min-width:0;height:auto;border:0;padding:0!important;text-align:left!important;overflow-wrap:anywhere}
+  .credit-table-card tbody td:nth-child(4),.credit-table-card tbody td:nth-child(6),.credit-table-card tbody td.credit-empty{grid-column:1/-1}
+  .credit-mobile-label{display:block;margin-bottom:4px;color:#858d9d;font-size:10px;font-weight:700}
+  .credit-table-card .credit-actions{display:flex;flex-direction:row;flex-wrap:wrap;gap:6px;white-space:normal}
+  .credit-actions .credit-mobile-label{flex:0 0 100%}
+  .credit-actions button{min-height:36px;margin:0;padding:8px 10px}
+  .credit-table-card td.credit-empty{display:block}
+  .credit-table-card td.credit-empty .credit-mobile-label{display:none}
+  .settings-card{max-width:none;padding:8px 14px 16px}
+  .settings-row{display:grid;grid-template-columns:minmax(0,1fr);align-items:start;gap:12px;min-height:0;padding:16px 0}
+  .settings-row input{width:100%;max-width:none}
+  .settings-row .switch{justify-self:start}
+  .settings-save,.settings-sign-out{width:100%;margin-top:12px}
+  .workspace .category-management{max-width:none;padding:14px}
+  .workspace .category-management .category-create-row{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+  .workspace .category-management .category-create-row input,.workspace .category-management .category-create-row .add-button{width:100%}
+  .chart-add-row>div{flex-direction:column}
+  .chart-add-row select,.chart-add-row .add-button{width:100%}
+  .dashboard-chart-setting select{grid-column:1/-1;grid-row:2}
+  .dashboard-chart-setting button{grid-column:1/-1;grid-row:3;justify-self:start}
+  .dashboard-chart-instance.cashflow-card canvas[data-chart-instance-canvas]{height:180px}
+}
+
 .dashboard-overview-heading{display:flex;align-items:flex-end;justify-content:space-between;margin:2px 0 18px}
 .dashboard-overview-heading h2{margin:0;color:#172136;font-size:23px;letter-spacing:-.7px}
 .dashboard-overview-heading p:last-child{margin:5px 0 0;color:#7f8797;font-size:13px}
@@ -180,12 +237,15 @@ dialog{width:min(440px,calc(100% - 32px));border:0;border-radius:16px;padding:0;
   .mobile-settings-link{display:inline-flex;align-items:center;justify-content:center;height:40px;padding:0 5px;font-size:11px;white-space:nowrap}
   .table-card th,.table-card td{padding-right:11px;padding-left:11px}
   .dashboard-chart-setting{grid-template-columns:minmax(0,1fr) auto;gap:8px}
-  .dashboard-chart-setting select{grid-column:1;grid-row:2}
-  .dashboard-chart-setting button{grid-column:2;grid-row:1/3}
-  .chart-add-row>div{max-width:none}
+  .dashboard-chart-setting select{grid-column:1/-1;grid-row:2}
+  .dashboard-chart-setting button{grid-column:1/-1;grid-row:3;justify-self:start}
+  .chart-add-row>div{max-width:none;flex-direction:column}
+  .chart-add-row select,.chart-add-row .add-button{width:100%}
   .settings-sign-out{width:100%;margin-top:12px}
-  .widget-resize-handle{position:absolute;z-index:2;right:10px;bottom:7px;display:block;min-width:54px;height:24px;border:1px solid #e2e4ed;border-radius:7px;padding:0 7px;background:#fff;color:#70788a;font-size:9px;font-weight:700;touch-action:none}
-  .dashboard-widget{overflow-y:auto;padding-bottom:38px!important}
+  .widget-resize-handle{position:absolute;z-index:2;right:4px;bottom:3px;display:block;width:36px;height:36px;border:0;border-radius:8px;padding:0;background:transparent;color:transparent;font-size:0;cursor:nwse-resize;touch-action:none}
+  .widget-resize-handle::before{content:"";position:absolute;right:10px;bottom:10px;width:10px;height:10px;border-right:2px solid #858d9d;border-bottom:2px solid #858d9d}
+  .widget-resize-handle:focus-visible{outline:2px solid #7167df;outline-offset:-2px}
+  .dashboard-widget{justify-self:start;overflow-y:auto;padding-bottom:38px!important}
   .dashboard-view .cashflow-card{display:flex;flex-direction:column}
   .dashboard-view .cashflow-card #cashflow-chart{flex:1 1 180px;height:auto;min-height:120px;margin-bottom:25px}
   .dashboard-view .spending-card .donut-wrap{flex:none}
