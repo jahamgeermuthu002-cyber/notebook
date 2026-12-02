@@ -46,6 +46,7 @@ const dashboardChartDefinitions = {
 let dashboardCharts = structuredClone(defaultDashboardCharts);
 let dashboardWidgetHeights = {};
 let dashboardWidgetWidths = {};
+let dashboardWidgetOrder = [];
 let completingTaskIndex = null;
 
 const spendingCategories = [
@@ -225,6 +226,9 @@ function enterDashboard(name) {
   renderDashboardChartInstances();
   dashboardWidgetHeights = JSON.parse(localStorage.getItem(`notebook-dashboard-heights-${currentUser.uid}`) || "null") || {};
   dashboardWidgetWidths = JSON.parse(localStorage.getItem(`notebook-dashboard-widths-${currentUser.uid}`) || "null") || {};
+  dashboardWidgetOrder = JSON.parse(localStorage.getItem(`notebook-dashboard-order-${currentUser.uid}`) || "null") || [];
+  applyDashboardWidgetOrder();
+  localStorage.setItem(`notebook-dashboard-order-${currentUser.uid}`, JSON.stringify(dashboardWidgetOrder));
   applyDashboardCharts();
   applyDashboardWidgetHeights();
   ensureCurrentMonthlyPayments();
@@ -505,10 +509,22 @@ function renderDashboardChartInstances() {
     widget.dataset.chartKind = instance.chart;
     widget.dataset.chartInstanceId = instance.id;
     widget.innerHTML = instance.chart === "cashflow"
-      ? `<div class="card-heading"><div><p>${label}</p><h2>Income vs. expenses</h2></div><div class="chart-legend"><span><i class="income-dot"></i>Income</span><span><i class="expense-dot"></i>Expense</span></div></div><canvas data-chart-instance-canvas height="260"></canvas><button class="widget-resize-handle" type="button" data-widget-resize aria-label="Resize ${label} chart widget"></button>`
-      : `<div class="card-heading"><div><p>${label}</p><h2>By category</h2></div></div><div class="donut-wrap"><canvas data-chart-instance-canvas width="190" height="190"></canvas><div class="donut-center"><strong data-spending-total></strong><span>Total</span></div></div><div class="category-list" data-spending-category-list></div><button class="widget-resize-handle" type="button" data-widget-resize aria-label="Resize ${label} chart widget"></button>`;
+      ? `<div class="card-heading"><div><p>${label}</p><h2>Income vs. expenses</h2></div><div class="chart-legend"><span><i class="income-dot"></i>Income</span><span><i class="expense-dot"></i>Expense</span></div></div><button class="widget-move-handle" type="button" data-widget-move aria-label="Move ${label} widget; press and hold for 3 seconds"><span class="widget-move-grip" aria-hidden="true"></span></button><canvas data-chart-instance-canvas height="260"></canvas><button class="widget-resize-handle" type="button" data-widget-resize aria-label="Resize ${label} chart widget"></button>`
+      : `<div class="card-heading"><div><p>${label}</p><h2>By category</h2></div></div><button class="widget-move-handle" type="button" data-widget-move aria-label="Move ${label} widget; press and hold for 3 seconds"><span class="widget-move-grip" aria-hidden="true"></span></button><div class="donut-wrap"><canvas data-chart-instance-canvas width="190" height="190"></canvas><div class="donut-center"><strong data-spending-total></strong><span>Total</span></div></div><div class="category-list" data-spending-category-list></div><button class="widget-resize-handle" type="button" data-widget-resize aria-label="Resize ${label} chart widget"></button>`;
     dashboardGrid.insertBefore(widget, dashboardGrid.querySelector(".goals-card"));
   });
+}
+
+function applyDashboardWidgetOrder() {
+  const dashboardGrid = document.querySelector(".dashboard-grid");
+  const widgets = [...dashboardGrid.children];
+  const orderedWidgets = dashboardWidgetOrder
+    .map((name) => widgets.find((widget) => widget.dataset.dashboardWidget === name))
+    .filter(Boolean);
+  const orderedNames = new Set(orderedWidgets.map((widget) => widget.dataset.dashboardWidget));
+  const remainingWidgets = widgets.filter((widget) => !orderedNames.has(widget.dataset.dashboardWidget));
+  [...orderedWidgets, ...remainingWidgets].forEach((widget) => dashboardGrid.append(widget));
+  dashboardWidgetOrder = [...dashboardGrid.children].map((widget) => widget.dataset.dashboardWidget);
 }
 
 function applyDashboardCharts() {
@@ -522,6 +538,8 @@ function saveDashboardCharts() {
   localStorage.setItem(`notebook-dashboard-charts-${currentUser.uid}`, JSON.stringify(dashboardCharts));
   applyDashboardCharts();
   renderDashboardChartInstances();
+  applyDashboardWidgetOrder();
+  localStorage.setItem(`notebook-dashboard-order-${currentUser.uid}`, JSON.stringify(dashboardWidgetOrder));
   applyDashboardWidgetHeights();
   renderDashboardChartSettings();
   if (document.querySelector("#view-dashboard").classList.contains("active")) {
@@ -650,7 +668,9 @@ function applyDashboardWidgetHeights() {
   });
 }
 
-document.querySelector(".dashboard-grid").addEventListener("pointerdown", (event) => {
+const dashboardGrid = document.querySelector(".dashboard-grid");
+
+dashboardGrid.addEventListener("pointerdown", (event) => {
   const handle = event.target.closest("[data-widget-resize]");
   if (!handle || !window.matchMedia("(max-width: 620px)").matches) return;
   event.preventDefault();
@@ -683,9 +703,11 @@ document.querySelector(".dashboard-grid").addEventListener("pointerdown", (event
     handle.removeEventListener("pointermove", onMove);
     handle.removeEventListener("pointerup", onEnd);
     handle.removeEventListener("pointercancel", onEnd);
-    dashboardWidgetHeights[name] = Math.round(widget.getBoundingClientRect().height);
+    const finalHeight = Number.parseFloat(widget.style.height) || initialHeight;
+    const finalWidth = Number.parseFloat(widget.style.width) || initialWidth;
+    dashboardWidgetHeights[name] = Math.round(finalHeight);
     localStorage.setItem(`notebook-dashboard-heights-${currentUser.uid}`, JSON.stringify(dashboardWidgetHeights));
-    dashboardWidgetWidths[name] = widget.getBoundingClientRect().width / availableWidth;
+    dashboardWidgetWidths[name] = finalWidth / availableWidth;
     localStorage.setItem(`notebook-dashboard-widths-${currentUser.uid}`, JSON.stringify(dashboardWidgetWidths));
     widget.style.width = `${dashboardWidgetWidths[name] * 100}%`;
     if (chartKind === "cashflow" || chartKind === "spending") renderDashboard(activeDashboardPeriod, activeCustomRange);
@@ -693,6 +715,92 @@ document.querySelector(".dashboard-grid").addEventListener("pointerdown", (event
   handle.addEventListener("pointermove", onMove);
   handle.addEventListener("pointerup", onEnd);
   handle.addEventListener("pointercancel", onEnd);
+});
+
+dashboardGrid.addEventListener("pointerdown", (event) => {
+  const handle = event.target.closest("[data-widget-move]");
+  if (!handle || !window.matchMedia("(max-width: 620px)").matches) return;
+  event.preventDefault();
+  const widget = handle.closest(".dashboard-widget");
+  const pointerId = event.pointerId;
+  const startX = event.clientX;
+  const startY = event.clientY;
+  const originalLabel = handle.getAttribute("aria-label");
+  const originalTransform = widget.style.transform;
+  let isDragging = false;
+  let isCancelled = false;
+  let dropTarget = null;
+  let insertBeforeTarget = false;
+  let moveToBeginning = false;
+  let moveToEnd = false;
+  const holdTimer = window.setTimeout(() => {
+    if (isCancelled) return;
+    isDragging = true;
+    widget.classList.add("widget-moving");
+    document.body.classList.add("widget-reordering");
+    handle.setAttribute("aria-label", "Moving widget. Drag to a new position, then release.");
+  }, 3000);
+  handle.setPointerCapture(pointerId);
+
+  const finish = () => {
+    window.clearTimeout(holdTimer);
+    handle.removeEventListener("pointermove", onMove);
+    handle.removeEventListener("pointerup", finish);
+    handle.removeEventListener("pointercancel", finish);
+    widget.classList.remove("widget-moving");
+    widget.style.transform = originalTransform;
+    document.body.classList.remove("widget-reordering");
+    handle.setAttribute("aria-label", originalLabel);
+    if (isDragging) {
+      if (dropTarget?.parentElement === dashboardGrid) {
+        dashboardGrid.insertBefore(widget, insertBeforeTarget ? dropTarget : dropTarget.nextElementSibling);
+      } else if (moveToBeginning) {
+        const firstWidget = [...dashboardGrid.children].find((item) => item !== widget);
+        if (firstWidget) dashboardGrid.insertBefore(widget, firstWidget);
+      } else if (moveToEnd) {
+        dashboardGrid.append(widget);
+      }
+      dashboardWidgetOrder = [...dashboardGrid.children].map((item) => item.dataset.dashboardWidget);
+      localStorage.setItem(`notebook-dashboard-order-${currentUser.uid}`, JSON.stringify(dashboardWidgetOrder));
+    }
+  };
+
+  const onMove = (moveEvent) => {
+    if (!isDragging) {
+      if (Math.hypot(moveEvent.clientX - startX, moveEvent.clientY - startY) > 10) {
+        isCancelled = true;
+        window.clearTimeout(holdTimer);
+      }
+      return;
+    }
+    moveEvent.preventDefault();
+    widget.style.transform = `translate(${moveEvent.clientX - startX}px, ${moveEvent.clientY - startY}px)`;
+    dropTarget = null;
+    moveToBeginning = false;
+    moveToEnd = false;
+    const target = document.elementFromPoint(moveEvent.clientX, moveEvent.clientY)?.closest(".dashboard-widget");
+    if (target && target !== widget && target.parentElement === dashboardGrid) {
+      const bounds = target.getBoundingClientRect();
+      dropTarget = target;
+      insertBeforeTarget = moveEvent.clientY < bounds.top + bounds.height / 2;
+      moveToBeginning = false;
+      moveToEnd = false;
+      return;
+    }
+    const remainingWidgets = [...dashboardGrid.children].filter((item) => item !== widget);
+    if (remainingWidgets.length && moveEvent.clientY < remainingWidgets[0].getBoundingClientRect().top) {
+      moveToBeginning = true;
+    } else if (remainingWidgets.length) {
+      const lastWidget = remainingWidgets[remainingWidgets.length - 1];
+      if (moveEvent.clientY > lastWidget.getBoundingClientRect().bottom) {
+        moveToEnd = true;
+      }
+    }
+  };
+
+  handle.addEventListener("pointermove", onMove);
+  handle.addEventListener("pointerup", finish);
+  handle.addEventListener("pointercancel", finish);
 });
 
 function formatCompactMoney(value) {

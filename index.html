@@ -370,27 +370,32 @@
           <section class="dashboard-grid">
             <article class="chart-card cashflow-card dashboard-widget" data-dashboard-widget="cashflow">
               <div class="card-heading"><div><p>Cash flow</p><h2>Income vs. expenses</h2></div><div class="chart-legend"><span><i class="income-dot"></i>Income</span><span><i class="expense-dot"></i>Expense</span></div></div>
+              <button class="widget-move-handle" type="button" data-widget-move aria-label="Move cash flow widget; press and hold for 3 seconds"><span class="widget-move-grip" aria-hidden="true"></span></button>
               <canvas id="cashflow-chart" height="260"></canvas>
               <button class="widget-resize-handle" type="button" data-widget-resize aria-label="Resize cash flow chart widget"></button>
             </article>
             <article class="chart-card spending-card dashboard-widget" data-dashboard-widget="spending">
               <div class="card-heading"><div><p>Spending</p><h2>By category</h2></div></div>
+              <button class="widget-move-handle" type="button" data-widget-move aria-label="Move spending widget; press and hold for 3 seconds"><span class="widget-move-grip" aria-hidden="true"></span></button>
               <div class="donut-wrap"><canvas id="spending-chart" width="190" height="190"></canvas><div class="donut-center"><strong id="spending-total">$5.18k</strong><span>Total</span></div></div>
               <div class="category-list" id="category-list"></div>
               <button class="widget-resize-handle" type="button" data-widget-resize aria-label="Resize spending chart widget"></button>
             </article>
             <article class="chart-card goals-card dashboard-widget" data-dashboard-widget="goals">
               <div class="card-heading"><div><p>Goals</p><h2>Progress</h2></div><button class="view-link" data-view-target="tasks">View all</button></div>
+              <button class="widget-move-handle" type="button" data-widget-move aria-label="Move goals widget; press and hold for 3 seconds"><span class="widget-move-grip" aria-hidden="true"></span></button>
               <div id="goal-list" class="goal-list"></div>
               <button class="widget-resize-handle" type="button" data-widget-resize aria-label="Resize goals widget"></button>
             </article>
             <article class="chart-card tasks-card dashboard-widget" data-dashboard-widget="tasks">
               <div class="card-heading"><div><p>Today</p><h2>Tasks</h2></div><button class="view-link" data-view-target="tasks">View all</button></div>
+              <button class="widget-move-handle" type="button" data-widget-move aria-label="Move tasks widget; press and hold for 3 seconds"><span class="widget-move-grip" aria-hidden="true"></span></button>
               <div id="today-tasks" class="today-tasks"></div>
               <button class="widget-resize-handle" type="button" data-widget-resize aria-label="Resize tasks widget"></button>
             </article>
             <article class="chart-card notes-card dashboard-widget" data-dashboard-widget="notes">
               <div class="card-heading"><div><p>Notes</p><h2>Sticky notes</h2></div><button class="view-link" id="add-note" type="button">Add note</button></div>
+              <button class="widget-move-handle" type="button" data-widget-move aria-label="Move sticky notes widget; press and hold for 3 seconds"><span class="widget-move-grip" aria-hidden="true"></span></button>
               <div id="dashboard-notes" class="dashboard-notes"></div>
               <button class="widget-resize-handle" type="button" data-widget-resize aria-label="Resize sticky notes widget"></button>
             </article>
@@ -438,7 +443,7 @@
               <div><select id="add-dashboard-chart"><option value="cashflow">Cash flow</option><option value="spending">Spending by category</option></select><button class="add-button" id="add-chart-to-dashboard" type="button">Add chart</button></div>
             </div>
             <div id="dashboard-chart-settings" class="dashboard-chart-settings"></div>
-            <p class="widget-resize-help">On a phone, drag the corner handle to adjust a dashboard widget's size.</p>
+            <p class="widget-resize-help">On a phone, drag the bottom-right corner to resize a widget. Press and hold the bottom-left grip for 3 seconds to move it.</p>
           </section>
         </div>
       </section>

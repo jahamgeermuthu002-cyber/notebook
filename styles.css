@@ -186,6 +186,7 @@ dialog{width:min(440px,calc(100% - 32px));border:0;border-radius:16px;padding:0;
 .dashboard-view .dashboard-count-card>b{display:none}
 .dashboard-widget{position:relative}
 .widget-resize-handle{display:none}
+.widget-move-handle{display:none}
 .dashboard-chart-settings{display:grid;gap:8px;margin-top:12px}
 .dashboard-chart-setting{display:grid;grid-template-columns:minmax(0,1fr) minmax(110px,150px) auto;align-items:center;gap:10px;border:1px solid #eceef3;border-radius:10px;padding:12px;background:#fff}
 .dashboard-chart-setting>div{display:flex;flex-direction:column;gap:3px}
@@ -245,7 +246,14 @@ dialog{width:min(440px,calc(100% - 32px));border:0;border-radius:16px;padding:0;
   .widget-resize-handle{position:absolute;z-index:2;right:4px;bottom:3px;display:block;width:36px;height:36px;border:0;border-radius:8px;padding:0;background:transparent;color:transparent;font-size:0;cursor:nwse-resize;touch-action:none}
   .widget-resize-handle::before{content:"";position:absolute;right:10px;bottom:10px;width:10px;height:10px;border-right:2px solid #858d9d;border-bottom:2px solid #858d9d}
   .widget-resize-handle:focus-visible{outline:2px solid #7167df;outline-offset:-2px}
+  .widget-move-handle{position:absolute;z-index:2;bottom:3px;left:4px;display:grid;width:36px;height:36px;place-items:center;border:0;border-radius:8px;padding:0;background:transparent;touch-action:none}
+  .widget-move-grip{width:14px;height:14px;background:radial-gradient(circle,#858d9d 1.2px,transparent 1.6px) 0 0/6px 6px}
+  .widget-move-handle:focus-visible{outline:2px solid #7167df;outline-offset:-2px}
+  .widget-moving{z-index:5;opacity:.65;outline:2px dashed #7167df;outline-offset:2px;transition:none;pointer-events:none;will-change:transform}
+  body.widget-reordering{user-select:none}
   .dashboard-widget{justify-self:start;overflow-y:auto;padding-bottom:38px!important}
+  .dashboard-view .dashboard-grid{grid-auto-flow:row}
+  .dashboard-view .dashboard-grid>.dashboard-widget{grid-column:auto;grid-row:auto}
   .dashboard-view .cashflow-card{display:flex;flex-direction:column}
   .dashboard-view .cashflow-card #cashflow-chart{flex:1 1 180px;height:auto;min-height:120px;margin-bottom:25px}
   .dashboard-view .spending-card .donut-wrap{flex:none}
