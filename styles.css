@@ -41,3 +41,64 @@ dialog{width:min(440px,calc(100% - 32px));border:0;border-radius:16px;padding:0;
   dialog form{padding:28px 20px 20px}
   .amount-row,.planner-amount-row{grid-template-columns:minmax(0,1fr) minmax(84px,100px)}
 }
+
+.cashflow-card #cashflow-chart{display:block;width:100%;height:260px}
+.donut-wrap canvas{display:block;width:100%;height:100%}
+
+@media(max-width:620px){
+  .summary-card{min-height:76px;padding:12px 14px}
+  .summary-card strong{font-size:19px}
+  .cashflow-card,.spending-card{min-height:0;padding:14px}
+  .cashflow-card .card-heading{flex-wrap:wrap;gap:8px}
+  .cashflow-card #cashflow-chart{height:180px}
+  .chart-legend{gap:7px;font-size:10px}
+  .chart-legend i{width:7px;height:7px;margin-right:4px}
+  .donut-wrap{width:142px;height:142px;margin:10px auto}
+  .donut-center strong{font-size:16px}
+  .category-list{gap:6px}
+  .category-item{font-size:10px}
+}
+
+.dashboard-overview-heading{display:flex;align-items:flex-end;justify-content:space-between;margin:2px 0 18px}
+.dashboard-overview-heading h2{margin:0;color:#172136;font-size:23px;letter-spacing:-.7px}
+.dashboard-overview-heading p:last-child{margin:5px 0 0;color:#7f8797;font-size:13px}
+.dashboard-eyebrow{margin:0 0 5px;color:#7167df;font-size:10px;font-weight:700;letter-spacing:1.2px}
+.dashboard-view .filter-row{margin-bottom:16px}
+.dashboard-view .summary-grid{margin-bottom:14px}
+.dashboard-view .summary-card{position:relative;display:flex;align-items:center;min-height:124px;overflow:hidden;border:1px solid #e8ebf2;border-top:3px solid #74b797;border-radius:14px;padding:20px;background:#fff;box-shadow:0 5px 18px rgba(27,39,67,.04)}
+.dashboard-view .summary-card>div{width:100%}
+.dashboard-view .expense-card{border-top-color:#e78994}
+.dashboard-view .balance-card{border:0;background:linear-gradient(135deg,#6259c9,#857bea);color:#fff;box-shadow:0 8px 22px rgba(98,89,201,.18)}
+.dashboard-view .summary-card p{color:#777f90;font-size:12px;font-weight:700}
+.dashboard-view .summary-card strong{display:block;margin:10px 0 0;font-size:25px;letter-spacing:-.5px}
+.dashboard-view .summary-period{display:block;margin-top:5px;color:#969dab;font-size:11px}
+.dashboard-view .balance-card p,.dashboard-view .balance-card .summary-period{color:rgba(255,255,255,.78)}
+.dashboard-view .dashboard-counts{margin-bottom:16px}
+.dashboard-view .dashboard-count-card{min-height:78px;border:1px solid #e8ebf2;border-radius:13px;box-shadow:0 4px 14px rgba(27,39,67,.035);transition:transform .15s ease,box-shadow .15s ease}
+.dashboard-view .dashboard-count-card:hover{transform:translateY(-2px);box-shadow:0 8px 18px rgba(27,39,67,.08)}
+.dashboard-view .dashboard-count-card>b{display:grid;width:30px;height:30px;border-radius:50%;background:#efedff;place-items:center}
+.dashboard-view .chart-card{border-radius:16px;box-shadow:0 5px 18px rgba(27,39,67,.04)}
+.dashboard-view .cashflow-card,.dashboard-view .spending-card{min-height:0}
+.dashboard-view .goals-card,.dashboard-view .tasks-card{min-height:210px}
+
+@media(max-width:1100px){
+  .dashboard-view .dashboard-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .dashboard-view .cashflow-card{grid-column:span 2}
+  .dashboard-view .spending-card{grid-column:1;grid-row:2}
+  .dashboard-view .goals-card{grid-column:2;grid-row:2}
+  .dashboard-view .tasks-card{grid-column:1/-1}
+}
+
+@media(max-width:620px){
+  .dashboard-overview-heading{margin:0 0 14px}
+  .dashboard-overview-heading h2{font-size:20px}
+  .dashboard-overview-heading p:last-child{font-size:12px}
+  .dashboard-view .summary-card{min-height:78px;padding:12px 14px}
+  .dashboard-view .summary-card strong{margin-top:5px;font-size:20px}
+  .dashboard-view .summary-period{margin-top:2px;font-size:10px}
+  .dashboard-view .dashboard-counts{gap:8px;margin-bottom:12px}
+  .dashboard-view .dashboard-count-card{min-height:68px;padding:10px 12px}
+  .dashboard-view .dashboard-grid{grid-template-columns:minmax(0,1fr);gap:12px}
+  .dashboard-view .cashflow-card{grid-column:auto}
+  .dashboard-view .goals-card,.dashboard-view .tasks-card{min-height:0}
+}

@@ -315,7 +315,14 @@
           </div>
         </header>
 
-        <div class="view active" id="view-dashboard">
+        <div class="view active dashboard-view" id="view-dashboard">
+          <section class="dashboard-overview-heading">
+            <div>
+              <p class="dashboard-eyebrow">OVERVIEW</p>
+              <h2>Your financial snapshot</h2>
+              <p>Income, spending, and plans in one place.</p>
+            </div>
+          </section>
           <section class="filter-row">
             <div class="period-tabs" id="period-tabs">
               <button data-period="daily" class="active">Daily</button>
@@ -348,9 +355,9 @@
           </section>
 
           <section class="summary-grid">
-            <article class="summary-card income-card"><div class="summary-icon">↗</div><div><p>Income</p><strong id="income-total">$8,240</strong><span id="income-change" class="trend positive">+12.5%</span></div></article>
-            <article class="summary-card expense-card"><div class="summary-icon">↘</div><div><p>Expenses</p><strong id="expense-total">$5,180</strong><span id="expense-change" class="trend negative">+4.2%</span></div></article>
-            <article class="summary-card balance-card"><div class="summary-icon">◎</div><div><p>Net balance</p><strong id="balance-total">$3,060</strong><span class="trend positive">Healthy</span></div></article>
+            <article class="summary-card income-card"><div><p>Income</p><strong id="income-total">$8,240</strong><span class="summary-period">For selected dates</span></div></article>
+            <article class="summary-card expense-card"><div><p>Expenses</p><strong id="expense-total">$5,180</strong><span class="summary-period">For selected dates</span></div></article>
+            <article class="summary-card balance-card"><div><p>Net balance</p><strong id="balance-total">$3,060</strong><span class="summary-period">Income minus expenses</span></div></article>
           </section>
           <section class="dashboard-counts">
             <button type="button" class="dashboard-count-card" data-view-target="tasks"><div><span>Pending tasks & payments</span><strong id="pending-task-count">0</strong></div><b>→</b></button>

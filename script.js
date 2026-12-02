@@ -232,6 +232,7 @@ function switchView(view) {
   document.querySelector(`#view-${view}`).classList.add("active");
   document.querySelector("#page-title").textContent = view === "tasks" ? "Tasks & Goals" : view === "money" ? "Money Tracker" : view.charAt(0).toUpperCase() + view.slice(1);
   document.querySelector("#quick-add").hidden = view === "money";
+  if (view === "dashboard") renderDashboard(activeDashboardPeriod, activeCustomRange);
 }
 
 document.querySelectorAll("#period-tabs button").forEach((button) => button.addEventListener("click", () => {
@@ -392,17 +393,19 @@ function drawCashflowChart(data) {
   const canvas = document.querySelector("#cashflow-chart");
   const rect = canvas.getBoundingClientRect();
   const dpr = window.devicePixelRatio || 1;
+  const chartHeight = rect.height || 260;
   canvas.width = rect.width * dpr;
-  canvas.height = 260 * dpr;
+  canvas.height = chartHeight * dpr;
   const ctx = canvas.getContext("2d");
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.clearRect(0, 0, rect.width, 260);
-  const left = 72, right = 14, top = 22, bottom = 38;
+  ctx.clearRect(0, 0, rect.width, chartHeight);
+  const compact = rect.width < 380;
+  const left = compact ? 54 : 72, right = 12, top = compact ? 14 : 22, bottom = compact ? 28 : 38;
   const width = Math.max(0, rect.width - left - right);
-  const height = 260 - top - bottom;
+  const height = chartHeight - top - bottom;
   const maxValue = Math.max(0, ...data.income, ...data.expense);
   const axisMax = maxValue === 0 ? 1 : maxValue * 1.15;
-  ctx.font = "11px DM Sans";
+  ctx.font = compact ? "9px DM Sans" : "11px DM Sans";
   ctx.textAlign = "right";
   ctx.textBaseline = "middle";
   ctx.fillStyle = "#8b92a2";
@@ -434,7 +437,7 @@ function drawCashflowChart(data) {
     if (!values.length) return;
     if (values.length === 1) {
       const x = xFor(0);
-      const barWidth = 34;
+      const barWidth = compact ? 22 : 34;
       const base = top + height;
       const barHeight = Math.max(2, values[0] / axisMax * height);
       const gradient = ctx.createLinearGradient(0, base - barHeight, 0, base);
@@ -460,13 +463,13 @@ function drawCashflowChart(data) {
     ctx.beginPath();
     points.forEach((point, index) => index ? ctx.lineTo(point.x, point.y) : ctx.moveTo(point.x, point.y));
     ctx.strokeStyle = color;
-    ctx.lineWidth = 3;
+    ctx.lineWidth = compact ? 2 : 3;
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
     ctx.stroke();
     points.forEach((point) => {
       ctx.beginPath();
-      ctx.arc(point.x, point.y, 3.5, 0, Math.PI * 2);
+      ctx.arc(point.x, point.y, compact ? 2.5 : 3.5, 0, Math.PI * 2);
       ctx.fillStyle = "#fff";
       ctx.fill();
       ctx.lineWidth = 2;
@@ -481,18 +484,27 @@ function drawCashflowChart(data) {
   ctx.textBaseline = "top";
   ctx.fillStyle = "#8b92a2";
   data.labels.forEach((label, index) => {
+    if (compact && data.labels.length > 8 && index % 2 !== 0) return;
     ctx.fillText(label, xFor(index), top + height + 12);
   });
 }
 
 function drawSpendingChart() {
   const canvas = document.querySelector("#spending-chart");
+  const size = canvas.getBoundingClientRect().width || 190;
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = size * dpr;
+  canvas.height = size * dpr;
   const ctx = canvas.getContext("2d");
-  ctx.clearRect(0,0,190,190);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, size, size);
+  const center = size / 2;
+  const outerRadius = size * .36;
+  const innerRadius = size * .23;
   let start = -Math.PI/2;
   spendingCategories.forEach((category) => {
     const angle = category.value/100*Math.PI*2;
-    ctx.beginPath();ctx.arc(95,95,68,start,start+angle);ctx.arc(95,95,44,start+angle,start,true);ctx.closePath();ctx.fillStyle=category.color;ctx.fill();
+    ctx.beginPath();ctx.arc(center,center,outerRadius,start,start+angle);ctx.arc(center,center,innerRadius,start+angle,start,true);ctx.closePath();ctx.fillStyle=category.color;ctx.fill();
     start += angle;
   });
   document.querySelector("#category-list").innerHTML = spendingCategories.map((item) => `<div class="category-item"><span><i style="background:${item.color}"></i>${item.name}</span><strong>${item.value}%</strong></div>`).join("");
@@ -1094,7 +1106,7 @@ function saveTransactions() {
 }
 
 window.addEventListener("resize", () => {
-  if (!dashboardApp.hidden) {
+  if (!dashboardApp.hidden && document.querySelector("#view-dashboard").classList.contains("active")) {
     renderDashboard(activeDashboardPeriod, activeCustomRange);
   }
 });
