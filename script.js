@@ -1,0 +1,1100 @@
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {
+  createUserWithEmailAndPassword,
+  getAuth,
+  onAuthStateChanged,
+  sendPasswordResetEmail,
+  signInWithEmailAndPassword,
+  signOut,
+  updateProfile
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+
+const firebaseApp = initializeApp({
+  apiKey: "AIzaSyA9x_hw9Hr3ZTC0hXUn5W3mgHib04AzECE",
+  authDomain: "notebook-fd106.firebaseapp.com",
+  projectId: "notebook-fd106",
+  storageBucket: "notebook-fd106.firebasestorage.app",
+  messagingSenderId: "795172424956",
+  appId: "1:795172424956:web:a84e2f2121262e051bdb79",
+  measurementId: "G-YF5CR6GGCN"
+});
+const auth = getAuth(firebaseApp);
+let currentUser = null;
+localStorage.removeItem("notebook-account");
+
+const authApp = document.querySelector("#auth-app");
+const dashboardApp = document.querySelector("#dashboard-app");
+const authForm = document.querySelector("#auth-form");
+const nameField = document.querySelector("#name-field");
+const fullName = document.querySelector("#full-name");
+const username = document.querySelector("#username");
+const password = document.querySelector("#password");
+let signUpMode = false;
+let currency = localStorage.getItem("notebook-currency") || "AED";
+let transactionFilter = "all";
+let activeDashboardPeriod = "daily";
+let activeCustomRange = null;
+
+const spendingCategories = [
+  { name: "Housing", value: 34, color: "#7167df" },
+  { name: "Food", value: 24, color: "#9b92ef" },
+  { name: "Transport", value: 18, color: "#f1a3aa" },
+  { name: "Other", value: 24, color: "#d9dce5" }
+];
+const defaultTransactionCategories = ["Housing", "Food", "Transport", "Income", "Health", "Shopping", "Other"];
+let transactionCategories = [...defaultTransactionCategories];
+let credits = [];
+let editingCreditIndex = null;
+let returningCreditIndex = null;
+
+const defaultGoals = [
+  { name: "Emergency fund", current: 4200, target: 6000, color: "#7167df" },
+  { name: "New laptop", current: 1100, target: 1800, color: "#f1a3aa" },
+  { name: "Summer trip", current: 2300, target: 4000, color: "#72b69a" }
+];
+let goals = [];
+
+const defaultTasks = [
+  { name: "Review monthly expenses", done: false },
+  { name: "Pay electricity bill", done: true },
+  { name: "Move savings to goal", done: false },
+  { name: "Update project deadline", done: false }
+];
+let tasks = [];
+let taskFilter = "all";
+let plannerMode = "task";
+let plannerEditIndex = null;
+
+const defaultTransactions = [
+  { name: "Salary", category: "Income", date: "Dec 02", type: "Income", amount: 4200 },
+  { name: "Apartment rent", category: "Housing", date: "Dec 01", type: "Expense", amount: -1600 },
+  { name: "Grocery market", category: "Food", date: "Nov 30", type: "Expense", amount: -186 },
+  { name: "Freelance project", category: "Income", date: "Nov 28", type: "Income", amount: 850 },
+  { name: "Train pass", category: "Transport", date: "Nov 27", type: "Expense", amount: -95 }
+];
+let transactions = [];
+
+document.querySelector("#password-toggle").addEventListener("click", (event) => {
+  const showPassword = password.type === "password";
+  password.type = showPassword ? "text" : "password";
+  event.currentTarget.setAttribute("aria-pressed", String(showPassword));
+  event.currentTarget.setAttribute("aria-label", showPassword ? "Hide password" : "Show password");
+});
+
+document.querySelector("#auth-switch").addEventListener("click", () => {
+  signUpMode = !signUpMode;
+  nameField.hidden = !signUpMode;
+  document.querySelector("#auth-eyebrow").textContent = signUpMode ? "Get started" : "Welcome back";
+  document.querySelector("#auth-title").textContent = signUpMode ? "Create your account" : "Sign in to your account";
+  document.querySelector("#auth-submit-label").textContent = signUpMode ? "Create account" : "Sign in";
+  document.querySelector("#auth-switch-copy").textContent = signUpMode ? "Already have an account?" : "Don't have an account?";
+  document.querySelector("#auth-switch").textContent = signUpMode ? "Sign in" : "Create account";
+});
+
+authForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  let valid = true;
+  document.querySelectorAll(".error").forEach((element) => element.textContent = "");
+  username.classList.remove("invalid");
+  password.classList.remove("invalid");
+  setAuthFeedback("");
+  if (signUpMode && !fullName.value.trim()) {
+    document.querySelector("#name-error").textContent = "Please enter your name.";
+    valid = false;
+  }
+  if (!username.validity.valid || !username.value.trim()) {
+    document.querySelector("#username-error").textContent = "Enter a valid email address.";
+    username.classList.add("invalid");
+    valid = false;
+  }
+  if (!password.value) {
+    document.querySelector("#password-error").textContent = "Please enter your password.";
+    password.classList.add("invalid");
+    valid = false;
+  }
+  if (!valid) return;
+
+  const submitButton = authForm.querySelector('button[type="submit"]');
+  submitButton.disabled = true;
+  document.querySelector("#auth-submit-label").textContent = signUpMode ? "Creating account..." : "Signing in...";
+  try {
+    if (signUpMode) {
+      const credential = await createUserWithEmailAndPassword(auth, username.value.trim(), password.value);
+      await updateProfile(credential.user, { displayName: fullName.value.trim() });
+      currentUser = credential.user;
+      enterDashboard(fullName.value.trim());
+    } else {
+      await signInWithEmailAndPassword(auth, username.value.trim(), password.value);
+    }
+  } catch (error) {
+    setAuthFeedback(authErrorMessage(error.code));
+  } finally {
+    submitButton.disabled = false;
+    document.querySelector("#auth-submit-label").textContent = signUpMode ? "Create account" : "Sign in";
+  }
+});
+
+document.querySelector("#forgot-password").addEventListener("click", () => document.querySelector("#reset-dialog").showModal());
+document.querySelector("#send-reset").addEventListener("click", async () => {
+  const email = document.querySelector("#reset-email");
+  if (!email.checkValidity()) return email.reportValidity();
+  const button = document.querySelector("#send-reset");
+  button.disabled = true;
+  try {
+    await sendPasswordResetEmail(auth, email.value.trim());
+    button.textContent = "Reset email sent";
+    window.setTimeout(() => {
+      document.querySelector("#reset-dialog").close();
+      button.textContent = "Send reset link";
+    }, 900);
+  } catch (error) {
+    setAuthFeedback(authErrorMessage(error.code));
+    document.querySelector("#reset-dialog").close();
+  } finally {
+    button.disabled = false;
+  }
+});
+
+function setAuthFeedback(message) {
+  document.querySelector("#auth-feedback").textContent = message;
+}
+
+function authErrorMessage(code) {
+  const messages = {
+    "auth/email-already-in-use": "An account already exists for this email. Sign in instead.",
+    "auth/invalid-email": "Enter a valid email address.",
+    "auth/weak-password": "Choose a password with at least 6 characters.",
+    "auth/operation-not-allowed": "Email and password sign-in is disabled in Firebase Authentication settings.",
+    "auth/invalid-credential": "Email or password is incorrect.",
+    "auth/user-not-found": "Email or password is incorrect.",
+    "auth/wrong-password": "Email or password is incorrect.",
+    "auth/user-disabled": "This account has been disabled. Contact support.",
+    "auth/network-request-failed": "Could not connect to Firebase. Check your internet connection."
+  };
+  return messages[code] || "Authentication failed. Please try again.";
+}
+
+onAuthStateChanged(auth, (user) => {
+  currentUser = user;
+  if (user) {
+    enterDashboard(user.displayName || user.email?.split("@")[0] || "Notebook user");
+  } else {
+    authApp.hidden = false;
+    dashboardApp.hidden = true;
+  }
+}, (error) => {
+  setAuthFeedback(authErrorMessage(error.code));
+});
+
+document.querySelector("#sign-out").addEventListener("click", async () => {
+  try {
+    await signOut(auth);
+  } catch (error) {
+    window.alert(authErrorMessage(error.code));
+  }
+});
+
+function enterDashboard(name) {
+  authApp.hidden = true;
+  dashboardApp.hidden = false;
+  const transactionStorageKey = `notebook-transactions-${currentUser.uid}`;
+  transactions = JSON.parse(localStorage.getItem(transactionStorageKey) || "null") || structuredClone(defaultTransactions);
+  const categoryStorageKey = `notebook-categories-${currentUser.uid}`;
+  transactionCategories = JSON.parse(localStorage.getItem(categoryStorageKey) || "null") || [...defaultTransactionCategories];
+  goals = JSON.parse(localStorage.getItem(`notebook-goals-${currentUser.uid}`) || "null") || structuredClone(defaultGoals);
+  tasks = JSON.parse(localStorage.getItem(`notebook-tasks-${currentUser.uid}`) || "null") || structuredClone(defaultTasks);
+  credits = JSON.parse(localStorage.getItem(`notebook-credits-${currentUser.uid}`) || "null") || [];
+  ensureCurrentMonthlyPayments();
+  taskFilter = "all";
+  document.querySelectorAll("[data-task-filter]").forEach((button) => button.classList.toggle("active", button.dataset.taskFilter === taskFilter));
+  document.querySelector("#currency-select").value = currency;
+  document.querySelector("#profile-name").textContent = name;
+  document.querySelector("#profile-avatar").textContent = name.charAt(0).toUpperCase();
+  document.querySelector("#settings-name").value = name;
+  document.querySelector("#topbar-date").textContent = new Intl.DateTimeFormat("en", { weekday:"long", month:"long", day:"numeric" }).format(new Date());
+  activeCustomRange = null;
+  renderDashboard("daily");
+  renderTasks();
+  renderGoals();
+  renderTransactions();
+  renderCredits();
+  renderSettingsCategories();
+}
+
+document.querySelectorAll(".nav-item[data-view]").forEach((button) => {
+  button.addEventListener("click", () => switchView(button.dataset.view));
+});
+document.querySelectorAll("[data-view-target]").forEach((button) => button.addEventListener("click", () => switchView(button.dataset.viewTarget)));
+
+function switchView(view) {
+  document.querySelectorAll(".nav-item").forEach((item) => item.classList.toggle("active", item.dataset.view === view));
+  document.querySelectorAll(".view").forEach((panel) => panel.classList.remove("active"));
+  document.querySelector(`#view-${view}`).classList.add("active");
+  document.querySelector("#page-title").textContent = view === "tasks" ? "Tasks & Goals" : view === "money" ? "Money Tracker" : view.charAt(0).toUpperCase() + view.slice(1);
+  document.querySelector("#quick-add").hidden = view === "money";
+}
+
+document.querySelectorAll("#period-tabs button").forEach((button) => button.addEventListener("click", () => {
+  document.querySelectorAll("#period-tabs button").forEach((item) => item.classList.remove("active"));
+  button.classList.add("active");
+  document.querySelector("#custom-dates").hidden = true;
+  document.querySelector("#month-select").hidden = button.dataset.period !== "monthly";
+  activeDashboardPeriod = button.dataset.period;
+  activeCustomRange = null;
+  renderDashboard(button.dataset.period);
+}));
+
+document.querySelector("#month-select").addEventListener("change", (event) => {
+  if (!event.target.value) return;
+  activeDashboardPeriod = "monthly";
+  activeCustomRange = null;
+  renderDashboard("monthly");
+});
+
+document.querySelector("#custom-date-button").addEventListener("click", () => {
+  document.querySelector("#custom-dates").hidden = false;
+});
+document.querySelector("#apply-dates").addEventListener("click", () => {
+  const from = document.querySelector("#date-from").value;
+  const to = document.querySelector("#date-to").value;
+  if (!from || !to) {
+    document.querySelector("#date-from").reportValidity();
+    document.querySelector("#date-to").reportValidity();
+    return;
+  }
+  if (from > to) {
+    window.alert("The start date must be on or before the end date.");
+    return;
+  }
+  activeDashboardPeriod = "custom";
+  activeCustomRange = { from, to };
+  renderDashboard("custom", activeCustomRange);
+});
+
+function formatMoney(value, currencyCode = currency) {
+  return new Intl.NumberFormat(currencyCode === "INR" ? "en-IN" : "en-AE", {
+    style:"currency",
+    currency: currencyCode,
+    maximumFractionDigits:0
+  }).format(value);
+}
+
+function toLocalDate(value) {
+  const [year, month, day] = value.split("-").map(Number);
+  return new Date(year, month - 1, day);
+}
+
+function transactionDate(transaction) {
+  if (transaction.dateISO) return toLocalDate(transaction.dateISO);
+  const parsed = new Date(`${transaction.date || ""} ${new Date().getFullYear()}`);
+  return Number.isNaN(parsed.getTime()) ? null : new Date(parsed.getFullYear(), parsed.getMonth(), parsed.getDate());
+}
+
+function dashboardRange(period, customRange) {
+  const today = new Date();
+  const todayStart = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  const tomorrow = new Date(todayStart);
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  if (period === "daily") return { start: todayStart, end: tomorrow, unit: "day" };
+  if (period === "week") {
+    const start = new Date(todayStart);
+    start.setDate(start.getDate() - 6);
+    return { start, end: tomorrow, unit: "day" };
+  }
+  if (period === "month") {
+    const start = new Date(todayStart);
+    start.setDate(start.getDate() - 29);
+    return { start, end: tomorrow, unit: "week" };
+  }
+  if (period === "6months") {
+    const start = new Date(today.getFullYear(), today.getMonth() - 5, 1);
+    return { start, end: tomorrow, unit: "month" };
+  }
+  if (period === "custom" && customRange) {
+    const start = toLocalDate(customRange.from);
+    const end = toLocalDate(customRange.to);
+    end.setDate(end.getDate() + 1);
+    const days = Math.ceil((end - start) / 86400000);
+    return { start, end, unit: days <= 14 ? "day" : days <= 90 ? "week" : "month" };
+  }
+  const selectedMonth = document.querySelector("#month-select").value;
+  const monthIndex = selectedMonth
+    ? new Date(`${selectedMonth} 1, ${today.getFullYear()}`).getMonth()
+    : today.getMonth();
+  return {
+    start: new Date(today.getFullYear(), monthIndex, 1),
+    end: new Date(today.getFullYear(), monthIndex + 1, 1),
+    unit: "week"
+  };
+}
+
+function createCashflowBuckets(range) {
+  const buckets = [];
+  let cursor = new Date(range.start);
+  while (cursor < range.end) {
+    const next = new Date(cursor);
+    if (range.unit === "day") next.setDate(next.getDate() + 1);
+    else if (range.unit === "week") next.setDate(next.getDate() + 7);
+    else next.setMonth(next.getMonth() + 1, 1);
+    const bucketEnd = next < range.end ? next : new Date(range.end);
+    let label;
+    if (range.unit === "day") {
+      label = new Intl.DateTimeFormat("en", { month:"short", day:"numeric" }).format(cursor);
+    } else if (range.unit === "week") {
+      label = new Intl.DateTimeFormat("en", { month:"short", day:"numeric" }).format(cursor);
+    } else {
+      label = new Intl.DateTimeFormat("en", { month:"short" }).format(cursor);
+    }
+    buckets.push({ start: new Date(cursor), end: bucketEnd, label, income: 0, expense: 0 });
+    cursor = bucketEnd;
+  }
+
+  transactions.forEach((transaction) => {
+    if ((transaction.currency || "AED") !== currency) return;
+    const date = transactionDate(transaction);
+    if (!date || date < range.start || date >= range.end) return;
+    const bucket = buckets.find((item) => date >= item.start && date < item.end);
+    if (!bucket) return;
+    if (transaction.type === "Income") bucket.income += Math.abs(Number(transaction.amount) || 0);
+    else bucket.expense += Math.abs(Number(transaction.amount) || 0);
+  });
+  return buckets;
+}
+
+function renderDashboard(period, customRange) {
+  activeDashboardPeriod = period;
+  if (period === "custom" && customRange) activeCustomRange = customRange;
+  const range = dashboardRange(period, period === "custom" ? customRange || activeCustomRange : null);
+  const buckets = createCashflowBuckets(range);
+  const income = buckets.reduce((total, bucket) => total + bucket.income, 0);
+  const expense = buckets.reduce((total, bucket) => total + bucket.expense, 0);
+  const chartData = {
+    labels: buckets.map((bucket) => bucket.label),
+    income: buckets.map((bucket) => bucket.income),
+    expense: buckets.map((bucket) => bucket.expense)
+  };
+  document.querySelector("#income-total").textContent = formatMoney(income);
+  document.querySelector("#expense-total").textContent = formatMoney(expense);
+  document.querySelector("#balance-total").textContent = formatMoney(income - expense);
+  document.querySelector("#spending-total").textContent = formatCompactMoney(expense);
+  drawCashflowChart(chartData);
+  drawSpendingChart();
+}
+
+function formatCompactMoney(value) {
+  const symbol = currency === "INR" ? "₹" : "AED ";
+  return Math.abs(value) >= 1000
+    ? symbol + (value / 1000).toFixed(1) + "k"
+    : formatMoney(value);
+}
+
+function drawCashflowChart(data) {
+  const canvas = document.querySelector("#cashflow-chart");
+  const rect = canvas.getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = rect.width * dpr;
+  canvas.height = 260 * dpr;
+  const ctx = canvas.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, rect.width, 260);
+  const left = 72, right = 14, top = 22, bottom = 38;
+  const width = Math.max(0, rect.width - left - right);
+  const height = 260 - top - bottom;
+  const maxValue = Math.max(0, ...data.income, ...data.expense);
+  const axisMax = maxValue === 0 ? 1 : maxValue * 1.15;
+  ctx.font = "11px DM Sans";
+  ctx.textAlign = "right";
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = "#8b92a2";
+  for (let i = 0; i <= 4; i++) {
+    const y = top + height * i / 4;
+    ctx.beginPath();
+    ctx.moveTo(left, y);
+    ctx.lineTo(left + width, y);
+    ctx.strokeStyle = "#edf0f4";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.fillText(formatCompactMoney(axisMax * (4 - i) / 4), left - 10, y);
+  }
+
+  const xFor = (index) => data.labels.length <= 1
+    ? left + width / 2
+    : left + index * width / (data.labels.length - 1);
+  const yFor = (value) => top + height - value / axisMax * height;
+  if (maxValue === 0) {
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = "#969dab";
+    ctx.fillText("No transactions for this period", left + width / 2, top + height / 2);
+    ctx.textBaseline = "top";
+    data.labels.forEach((label, index) => ctx.fillText(label, xFor(index), top + height + 12));
+    return;
+  }
+  const drawSeries = (values, color, fillColor) => {
+    if (!values.length) return;
+    if (values.length === 1) {
+      const x = xFor(0);
+      const barWidth = 34;
+      const base = top + height;
+      const barHeight = Math.max(2, values[0] / axisMax * height);
+      const gradient = ctx.createLinearGradient(0, base - barHeight, 0, base);
+      gradient.addColorStop(0, color);
+      gradient.addColorStop(1, fillColor);
+      ctx.fillStyle = gradient;
+      ctx.fillRect(x + (color === "#7167df" ? -barWidth - 3 : 3), base - barHeight, barWidth, barHeight);
+      return;
+    }
+    const points = values.map((value, index) => ({ x: xFor(index), y: yFor(value) }));
+    ctx.beginPath();
+    ctx.moveTo(points[0].x, top + height);
+    ctx.lineTo(points[0].x, points[0].y);
+    points.slice(1).forEach((point) => ctx.lineTo(point.x, point.y));
+    ctx.lineTo(points[points.length - 1].x, top + height);
+    ctx.closePath();
+    const gradient = ctx.createLinearGradient(0, top, 0, top + height);
+    gradient.addColorStop(0, fillColor);
+    gradient.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = gradient;
+    ctx.fill();
+
+    ctx.beginPath();
+    points.forEach((point, index) => index ? ctx.lineTo(point.x, point.y) : ctx.moveTo(point.x, point.y));
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 3;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.stroke();
+    points.forEach((point) => {
+      ctx.beginPath();
+      ctx.arc(point.x, point.y, 3.5, 0, Math.PI * 2);
+      ctx.fillStyle = "#fff";
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = color;
+      ctx.stroke();
+    });
+  };
+  drawSeries(data.income, "#7167df", "rgba(113,103,223,.22)");
+  drawSeries(data.expense, "#e78994", "rgba(231,137,148,.18)");
+
+  ctx.textAlign = "center";
+  ctx.textBaseline = "top";
+  ctx.fillStyle = "#8b92a2";
+  data.labels.forEach((label, index) => {
+    ctx.fillText(label, xFor(index), top + height + 12);
+  });
+}
+
+function drawSpendingChart() {
+  const canvas = document.querySelector("#spending-chart");
+  const ctx = canvas.getContext("2d");
+  ctx.clearRect(0,0,190,190);
+  let start = -Math.PI/2;
+  spendingCategories.forEach((category) => {
+    const angle = category.value/100*Math.PI*2;
+    ctx.beginPath();ctx.arc(95,95,68,start,start+angle);ctx.arc(95,95,44,start+angle,start,true);ctx.closePath();ctx.fillStyle=category.color;ctx.fill();
+    start += angle;
+  });
+  document.querySelector("#category-list").innerHTML = spendingCategories.map((item) => `<div class="category-item"><span><i style="background:${item.color}"></i>${item.name}</span><strong>${item.value}%</strong></div>`).join("");
+}
+
+function renderGoals() {
+  document.querySelector("#active-goal-count").textContent = goals.filter((goal) => goal.current < goal.target).length;
+  document.querySelector("#goal-list").innerHTML = goals.length
+    ? goals.map((goal) => {
+      const percent = goal.target > 0 ? Math.round(goal.current / goal.target * 100) : 0;
+      const progress = Math.min(percent, 100);
+      return `<div class="goal-item"><div class="goal-top"><span>${escapeHtml(goal.name)}</span><strong>${percent}%</strong></div><div class="goal-bar"><span style="width:${progress}%;background:${goal.color || "#7167df"}"></span></div><div class="goal-meta">${formatMoney(goal.current, goal.currency || "AED")} of ${formatMoney(goal.target, goal.currency || "AED")}</div></div>`;
+    }).join("")
+    : "<p>No goals yet. Add a goal to start tracking progress.</p>";
+
+  document.querySelector("#all-goals").innerHTML = goals.length
+    ? goals.map((goal,index) => {
+      const percent = goal.target > 0 ? Math.round(goal.current / goal.target * 100) : 0;
+      const progress = Math.min(percent, 100);
+      const history = (goal.contributions || []).slice(-3).reverse().map((entry) => `<div class="goal-meta">${formatMoney(entry.amount, goal.currency || "AED")} · ${escapeHtml(formatDateLabel(entry.date))}${entry.note ? ` · ${escapeHtml(entry.note)}` : ""}</div>`).join("");
+      return `<div class="goal-item-full"><div class="goal-top"><strong>${escapeHtml(goal.name)}</strong><strong>${percent}%</strong></div><div class="goal-meta">${formatMoney(goal.current, goal.currency || "AED")} saved of ${formatMoney(goal.target, goal.currency || "AED")} · Target date: ${escapeHtml(formatDateLabel(goal.targetDate))}</div><div class="goal-bar"><span style="width:${progress}%;background:${goal.color || "#7167df"}"></span></div>${history ? `<div class="goal-history">${history}</div>` : ""}<div class="goal-actions"><button class="table-action" data-goal-contribute="${index}">Add money</button><button class="table-action" data-goal-edit="${index}">Edit</button><button class="table-action delete-action" data-goal-delete="${index}">Delete</button></div></div>`;
+    }).join("")
+    : "<p>No goals yet. Add your first savings goal.</p>";
+
+  document.querySelectorAll("[data-goal-contribute]").forEach((button) => button.addEventListener("click", () => openPlannerDialog("contribution", Number(button.dataset.goalContribute))));
+  document.querySelectorAll("[data-goal-edit]").forEach((button) => button.addEventListener("click", () => openPlannerDialog("goal", Number(button.dataset.goalEdit))));
+  document.querySelectorAll("[data-goal-delete]").forEach((button) => button.addEventListener("click", () => {
+    const index = Number(button.dataset.goalDelete);
+    if (!confirm(`Delete the "${goals[index].name}" goal?`)) return;
+    goals.splice(index, 1);
+    saveGoals();
+  }));
+}
+
+function renderTasks() {
+  document.querySelector("#pending-task-count").textContent = tasks.filter((task) => !task.done).length;
+  const taskEntries = tasks.map((task,index) => ({ task,index })).sort((a, b) => {
+    if (a.task.done !== b.task.done) return a.task.done ? 1 : -1;
+    return (a.task.dueDate || "").localeCompare(b.task.dueDate || "");
+  });
+  const filteredTasks = taskEntries.filter(({ task }) => {
+    if (taskFilter === "monthly") return task.recurrence === "monthly";
+    if (taskFilter === "pending") return !task.done;
+    return true;
+  });
+  const renderTaskRows = (entries, showActions) => entries.map(({ task,index }) => {
+    const dueDate = task.done && task.paidDate
+      ? `Paid ${formatDateLabel(task.paidDate)}`
+      : `Due ${formatDateLabel(task.dueDate)}`;
+    const recurrence = task.recurrence === "monthly" ? "Monthly payment / subscription" : "One-time task";
+    const amount = task.amount ? ` · ${formatMoney(task.amount, task.currency || "AED")}` : "";
+    const toggleLabel = task.recurrence === "monthly" ? (task.done ? "Mark unpaid" : "Mark paid") : (task.done ? "Mark pending" : "Complete task");
+    return `<div class="task-row ${task.done ? "done" : ""}" data-task="${index}"><button class="task-check" aria-label="${toggleLabel}: ${escapeHtml(task.name)}" aria-pressed="${Boolean(task.done)}"></button><span class="task-name">${escapeHtml(task.name)}<span class="task-details">${recurrence} · ${escapeHtml(dueDate)} · ${task.done ? "Complete" : "Pending"}${amount}</span></span>${showActions ? `<span class="task-actions"><button class="table-action" data-task-edit="${index}">Edit</button><button class="table-action delete-action" data-task-delete="${index}">Delete</button></span>` : ""}</div>`;
+  }).join("");
+  document.querySelector("#today-tasks").innerHTML = renderTaskRows(taskEntries.slice(0,3), false) || "<p>No tasks yet.</p>";
+  document.querySelector("#all-tasks").innerHTML = renderTaskRows(filteredTasks, true) || "<p>No tasks match this filter.</p>";
+  document.querySelectorAll(".task-row").forEach((row) => row.querySelector(".task-check").addEventListener("click", () => {
+    const task = tasks[Number(row.dataset.task)];
+    task.done = !task.done;
+    task.paidDate = task.recurrence === "monthly" && task.done ? todayISODate() : "";
+    saveTasks();
+  }));
+  document.querySelectorAll("[data-task-edit]").forEach((button) => button.addEventListener("click", () => openPlannerDialog("task", Number(button.dataset.taskEdit))));
+  document.querySelectorAll("[data-task-delete]").forEach((button) => button.addEventListener("click", () => {
+    const index = Number(button.dataset.taskDelete);
+    const task = tasks[index];
+    const isRecurring = task.recurrence === "monthly" && task.seriesId;
+    const prompt = isRecurring
+      ? `Delete the "${task.name}" monthly payment and all its occurrences?`
+      : `Delete the "${task.name}" task?`;
+    if (!confirm(prompt)) return;
+    if (isRecurring) tasks = tasks.filter((item) => item.seriesId !== task.seriesId);
+    else tasks.splice(index, 1);
+    saveTasks();
+  }));
+}
+
+function todayISODate() {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+}
+
+function formatDateLabel(value) {
+  if (!value) return "No date set";
+  return new Intl.DateTimeFormat("en", { month:"short", day:"numeric", year:"numeric" }).format(new Date(`${value}T00:00:00`));
+}
+
+function saveGoals() {
+  localStorage.setItem(`notebook-goals-${currentUser.uid}`, JSON.stringify(goals));
+  renderGoals();
+}
+
+function saveTasks() {
+  localStorage.setItem(`notebook-tasks-${currentUser.uid}`, JSON.stringify(tasks));
+  renderTasks();
+}
+
+function createLocalId() {
+  return globalThis.crypto?.randomUUID?.() || `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+}
+
+function ensureCurrentMonthlyPayments() {
+  const today = new Date();
+  const currentMonthStart = new Date(today.getFullYear(), today.getMonth(), 1);
+  let changed = false;
+  tasks.forEach((task) => {
+    if (task.recurrence !== "monthly") return;
+    if (!task.dueDate) {
+      task.dueDate = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-01`;
+      changed = true;
+    }
+    if (!task.seriesId) {
+      task.seriesId = createLocalId();
+      changed = true;
+    }
+    if (!task.dueDay) {
+      task.dueDay = task.dueDate ? Number(task.dueDate.slice(-2)) : 1;
+      changed = true;
+    }
+  });
+
+  const series = new Map();
+  tasks.filter((task) => task.recurrence === "monthly").forEach((task) => {
+    const occurrences = series.get(task.seriesId) || [];
+    occurrences.push(task);
+    series.set(task.seriesId, occurrences);
+  });
+
+  for (const [seriesId, occurrences] of series) {
+    let latest = occurrences.reduce((previous, current) => current.dueDate > previous.dueDate ? current : previous);
+    let dueDate = toLocalDate(latest.dueDate);
+    let year = dueDate.getFullYear();
+    let month = dueDate.getMonth() + 1;
+    while (year < today.getFullYear() || (year === today.getFullYear() && month <= today.getMonth())) {
+      const day = Math.min(latest.dueDay || 1, new Date(year, month + 1, 0).getDate());
+      dueDate = new Date(year, month, day);
+      const isoDate = `${dueDate.getFullYear()}-${String(dueDate.getMonth() + 1).padStart(2, "0")}-${String(dueDate.getDate()).padStart(2, "0")}`;
+      latest = { ...latest, id: createLocalId(), dueDate: isoDate, done: false, paidDate: "" };
+      tasks.push(latest);
+      changed = true;
+      year = dueDate.getFullYear();
+      month = dueDate.getMonth() + 1;
+    }
+  }
+  if (changed) localStorage.setItem(`notebook-tasks-${currentUser.uid}`, JSON.stringify(tasks));
+  return changed;
+}
+
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && currentUser && ensureCurrentMonthlyPayments()) renderTasks();
+});
+window.setInterval(() => {
+  if (currentUser && ensureCurrentMonthlyPayments()) renderTasks();
+}, 60 * 60 * 1000);
+
+document.querySelectorAll("[data-task-filter]").forEach((button) => button.addEventListener("click", () => {
+  taskFilter = button.dataset.taskFilter;
+  document.querySelectorAll("[data-task-filter]").forEach((filterButton) => filterButton.classList.toggle("active", filterButton === button));
+  renderTasks();
+}));
+
+function renderTransactions() {
+  const visibleTransactions = transactions
+    .map((item, index) => ({ item, index }))
+    .filter(({ item }) => transactionFilter === "all" || item.type === transactionFilter);
+  document.querySelector("#transaction-table").innerHTML = visibleTransactions.length
+    ? visibleTransactions.map(({ item, index }) => `<tr><td>${escapeHtml(item.date || item.dateISO)}</td><td><div class="transaction-name"><span class="transaction-dot">${item.type==="Income"?"↗":"↘"}</span><strong>${escapeHtml(item.name || item.category)}</strong></div></td><td>${escapeHtml(item.category)}</td><td>${escapeHtml(item.type)}</td><td class="align-right"><strong style="color:${item.amount>0?"#4a9970":"#d26470"}">${item.amount>0?"+":""}${formatMoney(item.amount,item.currency || "AED")}</strong></td><td class="align-right"><button class="table-action edit-action" data-edit="${index}" aria-label="Edit transaction">Edit</button><button class="table-action delete-action" data-delete="${index}" aria-label="Delete transaction">Delete</button></td></tr>`).join("")
+    : '<tr><td colspan="6">No transactions match this filter.</td></tr>';
+  document.querySelectorAll("[data-edit]").forEach((button) => button.addEventListener("click", () => openEditDialog(Number(button.dataset.edit))));
+  document.querySelectorAll("[data-delete]").forEach((button) => button.addEventListener("click", () => {
+    if (!confirm("Delete this transaction?")) return;
+    transactions.splice(Number(button.dataset.delete),1);
+    saveTransactions();
+  }));
+}
+
+function returnedCreditTotal(credit) {
+  return roundCreditAmount((credit.returns || []).reduce((total, repayment) => total + Number(repayment.amount || 0), 0));
+}
+
+function roundCreditAmount(amount) {
+  return Math.round((Number(amount) + Number.EPSILON) * 100) / 100;
+}
+
+function renderCredits() {
+  const creditList = document.querySelector("#credit-list");
+  creditList.innerHTML = credits.length
+    ? credits.map((credit, index) => {
+      const returned = returnedCreditTotal(credit);
+      const balance = Math.max(0, roundCreditAmount(Number(credit.amount) - returned));
+      const currencyCode = credit.currency || "AED";
+      const repayments = (credit.returns || []).map((repayment) =>
+        `<div class="credit-repayment">${formatMoney(repayment.amount, currencyCode)} · ${escapeHtml(formatDateLabel(repayment.date))}</div>`
+      ).join("") || '<span class="credit-no-repayments">No returns yet</span>';
+      return `<tr><td><strong>${escapeHtml(credit.name)}</strong></td><td>${escapeHtml(formatDateLabel(credit.date))}</td><td>${formatMoney(credit.amount, currencyCode)}</td><td><strong>${formatMoney(returned, currencyCode)} total</strong><div class="credit-repayment-history">${repayments}</div></td><td><strong>${formatMoney(balance, currencyCode)}</strong></td><td class="align-right credit-actions"><button class="table-action" data-credit-return="${index}" ${balance <= 0 ? "disabled" : ""}>Add return</button><button class="table-action edit-action" data-credit-edit="${index}">Edit</button><button class="table-action delete-action" data-credit-delete="${index}">Delete</button></td></tr>`;
+    }).join("")
+    : '<tr><td colspan="6" class="credit-empty">No credits recorded. Add a credit to track repayments and balance.</td></tr>';
+}
+
+function saveCredits() {
+  localStorage.setItem(`notebook-credits-${currentUser.uid}`, JSON.stringify(credits));
+  renderCredits();
+}
+
+const creditDialog = document.querySelector("#credit-dialog");
+const creditReturnDialog = document.querySelector("#credit-return-dialog");
+document.querySelector("#add-credit").addEventListener("click", () => openCreditDialog());
+document.querySelector("#close-credit-dialog").addEventListener("click", () => creditDialog.close());
+document.querySelector("#close-credit-return-dialog").addEventListener("click", () => creditReturnDialog.close());
+
+function openCreditDialog(index = null) {
+  editingCreditIndex = index;
+  const credit = index === null ? null : credits[index];
+  document.querySelector("#credit-name").setCustomValidity("");
+  document.querySelector("#credit-dialog-title").textContent = credit ? "Edit credit" : "Add credit";
+  document.querySelector("#credit-name").value = credit?.name || "";
+  document.querySelector("#credit-date").value = credit?.date || todayISODate();
+  document.querySelector("#credit-amount").value = credit?.amount ?? "";
+  document.querySelector("#credit-currency").value = credit?.currency || "AED";
+  creditDialog.showModal();
+}
+
+function openCreditReturnDialog(index) {
+  const credit = credits[index];
+  if (!credit) return;
+  returningCreditIndex = index;
+  const balance = Math.max(0, roundCreditAmount(Number(credit.amount) - returnedCreditTotal(credit)));
+  document.querySelector("#credit-return-title").textContent = `Return from ${credit.name}`;
+  const amountInput = document.querySelector("#credit-return-amount");
+  amountInput.value = "";
+  amountInput.max = String(balance);
+  document.querySelector("#credit-return-date").value = todayISODate();
+  creditReturnDialog.showModal();
+}
+
+document.querySelector("#credit-list").addEventListener("click", (event) => {
+  const button = event.target.closest("button");
+  if (!button) return;
+  const index = Number(button.dataset.creditReturn ?? button.dataset.creditEdit ?? button.dataset.creditDelete);
+  if (button.hasAttribute("data-credit-return")) {
+    openCreditReturnDialog(index);
+  } else if (button.hasAttribute("data-credit-edit")) {
+    openCreditDialog(index);
+  } else if (button.hasAttribute("data-credit-delete")) {
+    if (!confirm(`Delete the credit record for ${credits[index]?.name || "this person"}?`)) return;
+    credits.splice(index, 1);
+    saveCredits();
+  }
+});
+
+document.querySelector("#credit-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  if (!event.currentTarget.reportValidity()) return;
+  const amount = Number(document.querySelector("#credit-amount").value);
+  const name = document.querySelector("#credit-name").value.trim();
+  if (!name) {
+    document.querySelector("#credit-name").setCustomValidity("Enter the name of the person.");
+    document.querySelector("#credit-name").reportValidity();
+    return;
+  }
+  const existing = editingCreditIndex === null ? null : credits[editingCreditIndex];
+  if (existing && amount < returnedCreditTotal(existing)) {
+    window.alert("The amount given cannot be less than the amount already returned.");
+    return;
+  }
+  const credit = {
+    name,
+    date: document.querySelector("#credit-date").value,
+    amount,
+    currency: document.querySelector("#credit-currency").value,
+    returns: existing?.returns || []
+  };
+  if (editingCreditIndex === null) credits.unshift(credit);
+  else credits[editingCreditIndex] = credit;
+  saveCredits();
+  creditDialog.close();
+});
+
+document.querySelector("#credit-name").addEventListener("input", (event) => event.currentTarget.setCustomValidity(""));
+
+document.querySelector("#credit-return-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  if (!event.currentTarget.reportValidity()) return;
+  const credit = credits[returningCreditIndex];
+  if (!credit) return;
+  const amount = Number(document.querySelector("#credit-return-amount").value);
+  const balance = Math.max(0, roundCreditAmount(Number(credit.amount) - returnedCreditTotal(credit)));
+  if (amount > balance) {
+    window.alert(`The return cannot be more than the remaining balance of ${formatMoney(balance, credit.currency || "AED")}.`);
+    return;
+  }
+  credit.returns = [...(credit.returns || []), {
+    amount,
+    date: document.querySelector("#credit-return-date").value
+  }];
+  saveCredits();
+  creditReturnDialog.close();
+});
+
+document.querySelector("#transaction-filter").addEventListener("change", (event) => {
+  transactionFilter = event.target.value;
+  renderTransactions();
+});
+
+document.querySelector("#export-transactions").addEventListener("click", () => {
+  const rows = [
+    ["Date", "Transaction", "Category", "Type", "Amount", "Currency"],
+    ...transactions
+      .filter((item) => transactionFilter === "all" || item.type === transactionFilter)
+      .map((item) => [
+        item.dateISO || item.date,
+        item.name || item.category,
+        item.category,
+        item.type,
+        item.amount,
+        item.currency || "AED"
+      ])
+  ];
+  const csv = "\uFEFF" + rows
+    .map((row) => row.map((value, index) => {
+      let cell = String(value ?? "");
+      if (index !== 4 && /^[=+\-@]/.test(cell)) cell = `'${cell}`;
+      return `"${cell.replaceAll('"', '""')}"`;
+    }).join(","))
+    .join("\r\n");
+  const downloadUrl = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+  const link = document.createElement("a");
+  link.href = downloadUrl;
+  link.download = `notebook-transactions-${new Date().toISOString().slice(0, 10)}.csv`;
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
+});
+
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, (character) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  })[character]);
+}
+
+function renderCategoryOptions(selectedCategory = "") {
+  const select = document.querySelector("#dialog-category");
+  select.replaceChildren();
+  const options = [...transactionCategories];
+  if (selectedCategory && !options.includes(selectedCategory)) options.push(selectedCategory);
+  options.forEach((category) => select.add(new Option(category, category)));
+  if (selectedCategory) select.value = selectedCategory;
+}
+
+function saveCategories() {
+  localStorage.setItem(`notebook-categories-${currentUser.uid}`, JSON.stringify(transactionCategories));
+  renderSettingsCategories();
+  renderCategoryOptions();
+}
+
+function renderSettingsCategories() {
+  const list = document.querySelector("#settings-category-list");
+  list.innerHTML = transactionCategories.map((category) => {
+    const removable = !defaultTransactionCategories.includes(category);
+    return `<span class="category-chip">${escapeHtml(category)}${removable ? `<button type="button" data-remove-category="${escapeHtml(category)}" aria-label="Remove ${escapeHtml(category)}">×</button>` : ""}</span>`;
+  }).join("");
+}
+
+document.querySelector("#create-category").addEventListener("click", () => {
+  const input = document.querySelector("#new-category");
+  const category = input.value.trim();
+  if (!category) return input.focus();
+  if (transactionCategories.some((item) => item.toLowerCase() === category.toLowerCase())) {
+    window.alert("That category already exists.");
+    return;
+  }
+  transactionCategories.push(category);
+  input.value = "";
+  saveCategories();
+});
+
+document.querySelector("#settings-category-list").addEventListener("click", (event) => {
+  const button = event.target.closest("[data-remove-category]");
+  if (!button) return;
+  const category = button.dataset.removeCategory;
+  transactionCategories = transactionCategories.filter((item) => item !== category);
+  saveCategories();
+});
+
+document.querySelector("#settings-save").addEventListener("click", async () => {
+  const name = document.querySelector("#settings-name").value.trim();
+  if (!name) return;
+  try {
+    await updateProfile(currentUser, { displayName: name });
+    document.querySelector("#profile-name").textContent = name;
+    document.querySelector("#profile-avatar").textContent = name.charAt(0).toUpperCase();
+  } catch (error) {
+    window.alert(authErrorMessage(error.code));
+  }
+});
+
+document.querySelector("#currency-select").addEventListener("change", (event) => {
+  currency = event.target.value;
+  localStorage.setItem("notebook-currency", currency);
+  renderDashboard(activeDashboardPeriod, activeCustomRange);
+  renderTransactions();
+});
+
+const addDialog = document.querySelector("#add-dialog");
+let dialogMode = "transaction";
+let editingTransactionIndex = null;
+document.querySelector("#quick-add").addEventListener("click", () => openAddDialog("transaction"));
+document.querySelector("#add-transaction").addEventListener("click", () => openAddDialog("transaction"));
+document.querySelector("#add-task").addEventListener("click", () => openPlannerDialog("task"));
+document.querySelector("#add-goal").addEventListener("click", () => openPlannerDialog("goal"));
+document.querySelector("#close-add-dialog").addEventListener("click", () => addDialog.close());
+const plannerDialog = document.querySelector("#planner-dialog");
+document.querySelector("#close-planner-dialog").addEventListener("click", () => plannerDialog.close());
+
+function openAddDialog(mode) {
+  dialogMode = mode;
+  editingTransactionIndex = null;
+  const taskMode = mode === "task";
+  document.querySelector("#dialog-eyebrow").textContent = mode === "task" ? "Tasks" : "Money Tracker";
+  document.querySelector("#dialog-title").textContent = mode === "task" ? "New task" : "New transaction";
+  document.querySelector("#dialog-name").value = "";
+  document.querySelector("#dialog-value").value = "";
+  document.querySelector("#amount-field").hidden = taskMode;
+  document.querySelector("#dialog-category").closest(".field").hidden = taskMode;
+  document.querySelector("#dialog-type").closest(".field").hidden = taskMode;
+  document.querySelector("#dialog-date").closest(".field").hidden = taskMode;
+  document.querySelector("#task-name-field").hidden = !taskMode;
+  document.querySelector("#dialog-name").required = taskMode;
+  document.querySelector("#dialog-value").required = !taskMode;
+  document.querySelector("#dialog-category").required = !taskMode;
+  document.querySelector("#dialog-date").required = !taskMode;
+  document.querySelector("#dialog-currency").value = "AED";
+  document.querySelector("#dialog-type").value = "Expense";
+  if (!taskMode) {
+    renderCategoryOptions();
+    document.querySelector("#dialog-date").value = new Date().toISOString().slice(0,10);
+  }
+  addDialog.showModal();
+}
+
+function openEditDialog(index) {
+  const item = transactions[index];
+  if (!item) return;
+  dialogMode = "transaction";
+  editingTransactionIndex = index;
+  document.querySelector("#dialog-eyebrow").textContent = "Money Tracker";
+  document.querySelector("#dialog-title").textContent = "Edit transaction";
+  document.querySelector("#task-name-field").hidden = true;
+  document.querySelector("#amount-field").hidden = false;
+  renderCategoryOptions(item.category);
+  document.querySelector("#dialog-type").value = item.type;
+  document.querySelector("#dialog-value").value = Math.abs(item.amount);
+  document.querySelector("#dialog-currency").value = item.currency || "AED";
+  document.querySelector("#dialog-date").value = item.dateISO || new Date().toISOString().slice(0,10);
+  document.querySelector("#dialog-category").required = true;
+  document.querySelector("#dialog-date").required = true;
+  document.querySelector("#dialog-value").required = true;
+  document.querySelector("#dialog-name").required = false;
+  document.querySelector("#dialog-category").closest(".field").hidden = false;
+  document.querySelector("#dialog-type").closest(".field").hidden = false;
+  document.querySelector("#dialog-date").closest(".field").hidden = false;
+  addDialog.showModal();
+}
+
+function openPlannerDialog(mode, index = null) {
+  plannerMode = mode;
+  plannerEditIndex = index;
+  const isContribution = mode === "contribution";
+  const isGoal = mode === "goal";
+  const existing = index === null ? null : isGoal || isContribution ? goals[index] : tasks[index];
+  const goalCurrency = isContribution ? goals[index].currency || "AED" : null;
+  const nameField = document.querySelector("#planner-name-field");
+  const amountField = document.querySelector("#planner-amount-row");
+  const currencyField = document.querySelector("#planner-currency-field");
+  const dateField = document.querySelector("#planner-date-field");
+  const noteField = document.querySelector("#planner-note-field");
+  const repeatField = document.querySelector("#planner-repeat-field");
+  const amount = document.querySelector("#planner-amount");
+  const name = document.querySelector("#planner-name");
+  const date = document.querySelector("#planner-date");
+  const currencySelect = document.querySelector("#planner-currency");
+
+  nameField.hidden = isContribution;
+  amountField.hidden = false;
+  currencyField.hidden = isContribution;
+  dateField.hidden = false;
+  noteField.hidden = !isContribution;
+  repeatField.hidden = mode !== "task";
+  name.required = !isContribution;
+  amount.required = isContribution || isGoal;
+  date.required = true;
+  amount.value = isContribution ? "" : isGoal ? existing?.target ?? "" : existing?.amount || "";
+  name.value = existing?.name || "";
+  date.value = isContribution
+    ? todayISODate()
+    : isGoal ? existing?.targetDate || "" : existing?.dueDate || "";
+  document.querySelector("#planner-note").value = "";
+  currencySelect.value = isContribution ? goalCurrency : existing?.currency || "AED";
+  currencySelect.disabled = isGoal && index !== null;
+  document.querySelector("#planner-repeat").disabled = existing?.recurrence === "monthly";
+  document.querySelector("#planner-amount-label").textContent = isContribution ? `Amount to add (${goalCurrency})` : isGoal ? "Target budget" : "Amount (optional)";
+  document.querySelector("#planner-date-label").textContent = isContribution ? "Contribution date" : isGoal ? "Target date" : "Due date";
+  document.querySelector("#planner-repeat").value = existing?.recurrence || "once";
+  document.querySelector("#planner-eyebrow").textContent = isContribution ? "Savings goal" : isGoal ? "Goals" : "Tasks";
+  document.querySelector("#planner-title").textContent = isContribution
+    ? `Add money to ${goals[index].name}`
+    : isGoal ? `${existing ? "Edit" : "Create"} goal` : `${existing ? "Edit" : "Add"} task`;
+  plannerDialog.showModal();
+}
+
+document.querySelector("#planner-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  if (!event.currentTarget.reportValidity()) return;
+
+  const amountValue = document.querySelector("#planner-amount").value;
+  if (plannerMode === "contribution") {
+    const goal = goals[plannerEditIndex];
+    const contribution = {
+      amount: Number(amountValue),
+      date: document.querySelector("#planner-date").value,
+      note: document.querySelector("#planner-note").value.trim()
+    };
+    goal.current += contribution.amount;
+    goal.contributions = [...(goal.contributions || []), contribution];
+    saveGoals();
+  } else if (plannerMode === "goal") {
+    const existing = plannerEditIndex === null ? null : goals[plannerEditIndex];
+    const goal = {
+      name: document.querySelector("#planner-name").value.trim(),
+      current: existing?.current || 0,
+      target: Number(amountValue),
+      targetDate: document.querySelector("#planner-date").value,
+      currency: document.querySelector("#planner-currency").value,
+      color: existing?.color || ["#7167df", "#f1a3aa", "#72b69a"][goals.length % 3],
+      contributions: existing?.contributions || []
+    };
+    if (plannerEditIndex === null) goals.unshift(goal);
+    else goals[plannerEditIndex] = goal;
+    saveGoals();
+  } else {
+    const existing = plannerEditIndex === null ? null : tasks[plannerEditIndex];
+    const task = {
+      name: document.querySelector("#planner-name").value.trim(),
+      dueDate: document.querySelector("#planner-date").value,
+      recurrence: document.querySelector("#planner-repeat").value,
+      amount: Number(amountValue) || 0,
+      currency: document.querySelector("#planner-currency").value,
+      done: existing?.done || false,
+      paidDate: existing?.paidDate || "",
+      seriesId: document.querySelector("#planner-repeat").value === "monthly"
+        ? existing?.seriesId || createLocalId()
+        : null,
+      dueDay: Number(document.querySelector("#planner-date").value.slice(-2))
+    };
+    if (plannerEditIndex === null) tasks.unshift(task);
+    else tasks[plannerEditIndex] = task;
+    saveTasks();
+  }
+  plannerDialog.close();
+});
+
+document.querySelector("#add-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  if (!event.currentTarget.reportValidity()) return;
+  if (dialogMode === "task") tasks.unshift({ name: document.querySelector("#dialog-name").value.trim(), done:false });
+  else {
+    const amount = Number(document.querySelector("#dialog-value").value);
+    const type = document.querySelector("#dialog-type").value;
+    const category = document.querySelector("#dialog-category").value;
+    const dateInput = document.querySelector("#dialog-date").value;
+    const date = dateInput ? new Intl.DateTimeFormat("en",{month:"short",day:"2-digit"}).format(new Date(dateInput+"T00:00:00")) : "Today";
+    const signedAmount = type === "Income" ? amount : -amount;
+    const transaction = {
+      name: category,
+      category,
+      date,
+      dateISO: dateInput,
+      type,
+      amount: signedAmount,
+      currency: document.querySelector("#dialog-currency").value
+    };
+    if (editingTransactionIndex === null) transactions.unshift(transaction);
+    else transactions[editingTransactionIndex] = transaction;
+  }
+  if (dialogMode === "task") renderTasks();
+  else {
+    saveTransactions();
+  }
+  addDialog.close();
+});
+
+function saveTransactions() {
+  localStorage.setItem(`notebook-transactions-${currentUser.uid}`, JSON.stringify(transactions));
+  renderTransactions();
+  renderDashboard(activeDashboardPeriod, activeCustomRange);
+}
+
+window.addEventListener("resize", () => {
+  if (!dashboardApp.hidden) {
+    renderDashboard(activeDashboardPeriod, activeCustomRange);
+  }
+});

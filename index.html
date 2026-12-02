@@ -1,0 +1,472 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Notebook</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="styles.css" />
+    <style>
+      [hidden] {
+        display: none !important;
+      }
+      .amount-row {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 100px;
+        gap: 8px;
+      }
+      .category-management {
+        max-width: 720px;
+        margin-top: 16px;
+        border: 1px solid #eceef3;
+        border-radius: 14px;
+        padding: 20px;
+        background: #fff;
+      }
+      .category-management h2 {
+        margin: 0 0 4px;
+        font-size: 16px;
+      }
+      .category-management p {
+        margin: 0 0 16px;
+        color: #969dab;
+        font-size: 12px;
+      }
+      .category-create-row {
+        display: flex;
+        gap: 8px;
+      }
+      .category-create-row input {
+        flex: 1;
+        min-width: 0;
+        height: 42px;
+        border: 1px solid #dde2ea;
+        border-radius: 9px;
+        padding: 0 12px;
+      }
+      .category-items {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 16px;
+      }
+      .category-chip {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        border: 1px solid #eceef3;
+        border-radius: 999px;
+        padding: 6px 8px 6px 12px;
+        color: #606779;
+        font-size: 12px;
+      }
+      .category-chip button {
+        border: 0;
+        border-radius: 50%;
+        background: #fff0f1;
+        color: #c64e5a;
+        width: 22px;
+        height: 22px;
+      }
+      .planner-amount-row {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 100px;
+        gap: 8px;
+      }
+      .task-filter-row {
+        display: flex;
+        gap: 6px;
+        margin: -8px 0 16px;
+      }
+      .task-filter-row button {
+        border: 0;
+        border-radius: 8px;
+        padding: 9px 13px;
+        background: #e9ecf2;
+        color: #777e8e;
+        font-size: 12px;
+        font-weight: 700;
+      }
+      .task-filter-row button.active {
+        background: #efedff;
+        color: #6259c9;
+      }
+      .task-filter-row {
+        overflow-x: auto;
+      }
+      .task-filter-row button {
+        flex-shrink: 0;
+        white-space: nowrap;
+      }
+      .task-name {
+        flex: 1;
+        min-width: 120px;
+      }
+      .task-details {
+        display: block;
+        margin-top: 3px;
+        color: #969dab;
+        font-size: 11px;
+      }
+      .task-actions, .goal-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 5px;
+        margin-left: auto;
+      }
+      .goal-item-full {
+        border-bottom: 1px solid #f0f1f4;
+        padding: 12px 0;
+      }
+      .goal-item-full:last-child {
+        border-bottom: 0;
+      }
+      .goal-item-full .goal-bar {
+        margin-top: 8px;
+      }
+      .goal-meta {
+        margin-top: 5px;
+        color: #969dab;
+        font-size: 11px;
+      }
+      .goal-history {
+        margin-top: 8px;
+        padding-left: 10px;
+        border-left: 2px solid #efedff;
+      }
+      .task-row {
+        flex-wrap: wrap;
+        padding: 7px 0;
+      }
+      .dashboard-counts {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+        margin: -4px 0 16px;
+      }
+      .dashboard-count-card {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        border: 1px solid #eceef3;
+        border-radius: 12px;
+        padding: 14px 18px;
+        background: #fff;
+        color: #172136;
+        text-align: left;
+      }
+      .dashboard-count-card span {
+        display: block;
+        color: #969dab;
+        font-size: 12px;
+      }
+      .dashboard-count-card strong {
+        display: block;
+        margin-top: 3px;
+        font-size: 22px;
+      }
+      .dashboard-count-card > b {
+        color: #7167df;
+        font-size: 20px;
+      }
+      .planner-note {
+        min-height: 76px;
+        resize: vertical;
+        width: 100%;
+        border: 1px solid #dde2ea;
+        border-radius: 10px;
+        padding: 11px 15px;
+        font: inherit;
+      }
+      @media (max-width: 620px) {
+        .dashboard-counts {
+          grid-template-columns: 1fr;
+        }
+      }
+      .money-toolbar-actions {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .money-toolbar-actions select {
+        height: 42px;
+        border: 1px solid #dde2ea;
+        border-radius: 9px;
+        padding: 0 12px;
+        background: #fff;
+        color: #606779;
+      }
+      .export-row {
+        display: flex;
+        justify-content: flex-end;
+        margin-top: 8px;
+      }
+      .export-button {
+        border: 0;
+        padding: 8px 4px;
+        background: transparent;
+        color: #7167df;
+        font-size: 12px;
+        font-weight: 700;
+      }
+      @media (max-width: 620px) {
+        .money-toolbar-actions {
+          align-items: stretch;
+          flex-direction: column;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main id="auth-app" class="auth-app">
+      <section class="auth-panel">
+        <div class="brand" aria-label="Notebook">
+          <span class="brand-mark" aria-hidden="true"><span></span><span></span></span>
+          <span>Notebook</span>
+        </div>
+
+        <div class="auth-content">
+          <header class="auth-header">
+            <p class="eyebrow" id="auth-eyebrow">Welcome back</p>
+            <h1 id="auth-title">Sign in to your account</h1>
+          </header>
+
+          <form id="auth-form" novalidate>
+            <div class="field" id="name-field" hidden>
+              <label for="full-name">Full name</label>
+              <input id="full-name" name="full-name" type="text" autocomplete="name" placeholder="Enter your name" />
+              <p class="error" id="name-error"></p>
+            </div>
+            <div class="field">
+              <label for="username">Email address</label>
+              <input id="username" name="username" type="email" autocomplete="email" placeholder="Enter your email" required />
+              <p class="error" id="username-error"></p>
+            </div>
+            <div class="field">
+              <div class="label-row">
+                <label for="password">Password</label>
+                <button class="text-button" id="forgot-password" type="button">Forgot password?</button>
+              </div>
+              <div class="password-wrap">
+                <input id="password" name="password" type="password" autocomplete="current-password" placeholder="Enter your password" required />
+                <button class="password-toggle" id="password-toggle" type="button" aria-label="Show password" aria-pressed="false">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.25 12s3.5-6 9.75-6 9.75 6 9.75 6-3.5 6-9.75 6S2.25 12 2.25 12Z"/><circle cx="12" cy="12" r="2.75"/></svg>
+                </button>
+              </div>
+              <p class="error" id="password-error"></p>
+            </div>
+            <button class="primary-button" type="submit"><span id="auth-submit-label">Sign in</span></button>
+          </form>
+          <p class="error auth-feedback" id="auth-feedback" role="status" aria-live="polite"></p>
+
+          <p class="auth-switch">
+            <span id="auth-switch-copy">Don't have an account?</span>
+            <button class="text-button" id="auth-switch" type="button">Create account</button>
+          </p>
+        </div>
+      </section>
+
+      <aside class="auth-visual">
+        <div class="visual-copy">
+          <p class="visual-kicker">One notebook. Complete clarity.</p>
+          <h2>Plan less.<br />Live better.</h2>
+        </div>
+        <div class="preview-card">
+          <div class="preview-head"><div><p>Today's focus</p><strong>Good morning</strong></div><div class="preview-avatar">N</div></div>
+          <div class="preview-progress"><div class="preview-progress-top"><span>Weekly progress</span><strong>72%</strong></div><div class="progress-track"><span></span></div></div>
+        </div>
+      </aside>
+    </main>
+
+    <main id="dashboard-app" class="dashboard-app" hidden>
+      <aside class="sidebar">
+        <div class="brand sidebar-brand">
+          <span class="brand-mark" aria-hidden="true"><span></span><span></span></span>
+          <span>Notebook</span>
+        </div>
+        <nav class="nav-list" aria-label="Main navigation">
+          <button class="nav-item active" data-view="dashboard"><span class="nav-icon">⌂</span><span>Dashboard</span></button>
+          <button class="nav-item" data-view="money"><span class="nav-icon">↗</span><span>Money Tracker</span></button>
+          <button class="nav-item" data-view="tasks"><span class="nav-icon">✓</span><span>Tasks & Goals</span></button>
+          <button class="nav-item" data-view="credits"><span class="nav-icon">◎</span><span>Credits</span></button>
+        </nav>
+        <div class="sidebar-bottom">
+          <button class="nav-item" data-view="settings"><span class="nav-icon">⚙</span><span>Settings</span></button>
+          <button class="nav-item" id="sign-out"><span class="nav-icon">↪</span><span>Sign out</span></button>
+          <div class="profile-mini"><div class="profile-avatar" id="profile-avatar">A</div><div><strong id="profile-name">Alex Morgan</strong><span>Personal account</span></div></div>
+        </div>
+      </aside>
+
+      <section class="workspace">
+        <header class="topbar">
+          <div>
+            <p class="topbar-date" id="topbar-date"></p>
+            <h1 id="page-title">Dashboard</h1>
+          </div>
+          <div class="topbar-actions">
+            <select class="currency-select" id="currency-select" aria-label="Currency">
+              <option value="AED">AED</option>
+              <option value="INR">INR</option>
+            </select>
+            <button class="icon-button" aria-label="Notifications">♢</button>
+            <button class="add-button" id="quick-add">+ Add new</button>
+          </div>
+        </header>
+
+        <div class="view active" id="view-dashboard">
+          <section class="filter-row">
+            <div class="period-tabs" id="period-tabs">
+              <button data-period="daily" class="active">Daily</button>
+              <button data-period="week">Last week</button>
+              <button data-period="month">Last month</button>
+              <button data-period="6months">Last 6 months</button>
+              <button data-period="monthly">Monthly</button>
+            </div>
+            <select class="month-select" id="month-select" aria-label="Select month" hidden>
+              <option value="">Select month</option>
+              <option value="January">January</option>
+              <option value="February">February</option>
+              <option value="March">March</option>
+              <option value="April">April</option>
+              <option value="May">May</option>
+              <option value="June">June</option>
+              <option value="July">July</option>
+              <option value="August">August</option>
+              <option value="September">September</option>
+              <option value="October">October</option>
+              <option value="November">November</option>
+              <option value="December">December</option>
+            </select>
+            <button class="date-button" id="custom-date-button"><span>▦</span> Custom dates</button>
+          </section>
+          <section class="custom-dates" id="custom-dates" hidden>
+            <label>From<input type="date" id="date-from" /></label>
+            <label>To<input type="date" id="date-to" /></label>
+            <button id="apply-dates" class="add-button">Apply</button>
+          </section>
+
+          <section class="summary-grid">
+            <article class="summary-card income-card"><div class="summary-icon">↗</div><div><p>Income</p><strong id="income-total">$8,240</strong><span id="income-change" class="trend positive">+12.5%</span></div></article>
+            <article class="summary-card expense-card"><div class="summary-icon">↘</div><div><p>Expenses</p><strong id="expense-total">$5,180</strong><span id="expense-change" class="trend negative">+4.2%</span></div></article>
+            <article class="summary-card balance-card"><div class="summary-icon">◎</div><div><p>Net balance</p><strong id="balance-total">$3,060</strong><span class="trend positive">Healthy</span></div></article>
+          </section>
+          <section class="dashboard-counts">
+            <button type="button" class="dashboard-count-card" data-view-target="tasks"><div><span>Pending tasks & payments</span><strong id="pending-task-count">0</strong></div><b>→</b></button>
+            <button type="button" class="dashboard-count-card" data-view-target="tasks"><div><span>Active savings goals</span><strong id="active-goal-count">0</strong></div><b>→</b></button>
+          </section>
+
+          <section class="dashboard-grid">
+            <article class="chart-card cashflow-card">
+              <div class="card-heading"><div><p>Cash flow</p><h2>Income vs. expenses</h2></div><div class="chart-legend"><span><i class="income-dot"></i>Income</span><span><i class="expense-dot"></i>Expense</span></div></div>
+              <canvas id="cashflow-chart" height="260"></canvas>
+            </article>
+            <article class="chart-card spending-card">
+              <div class="card-heading"><div><p>Spending</p><h2>By category</h2></div></div>
+              <div class="donut-wrap"><canvas id="spending-chart" width="190" height="190"></canvas><div class="donut-center"><strong id="spending-total">$5.18k</strong><span>Total</span></div></div>
+              <div class="category-list" id="category-list"></div>
+            </article>
+            <article class="chart-card goals-card">
+              <div class="card-heading"><div><p>Goals</p><h2>Progress</h2></div><button class="view-link" data-view-target="tasks">View all</button></div>
+              <div id="goal-list" class="goal-list"></div>
+            </article>
+            <article class="chart-card tasks-card">
+              <div class="card-heading"><div><p>Today</p><h2>Tasks</h2></div><button class="view-link" data-view-target="tasks">View all</button></div>
+              <div id="today-tasks" class="today-tasks"></div>
+            </article>
+          </section>
+        </div>
+
+        <div class="view" id="view-money">
+          <section class="section-toolbar"><div><h2>Money Tracker</h2><p>Review your income and spending.</p></div><div class="money-toolbar-actions"><select id="transaction-filter" aria-label="Filter income and expense transactions"><option value="all">All transactions</option><option value="Income">Income</option><option value="Expense">Expenses</option></select><button class="add-button" id="add-transaction">+ Add transaction</button></div></section>
+          <section class="table-card"><table><thead><tr><th>Date</th><th>Transaction</th><th>Category</th><th>Type</th><th class="align-right">Amount</th><th class="align-right">Actions</th></tr></thead><tbody id="transaction-table"></tbody></table></section>
+          <div class="export-row"><button class="export-button" id="export-transactions" type="button">Export transactions (CSV) ↓</button></div>
+        </div>
+
+        <div class="view" id="view-tasks">
+          <section class="section-toolbar"><div><h2>Tasks & Goals</h2><p>Tasks, monthly payments, subscriptions, and savings goals.</p></div><div class="money-toolbar-actions"><button class="add-button" id="add-task">+ Add task</button><button class="add-button" id="add-goal">+ Add goal</button></div></section>
+          <div class="task-filter-row" id="task-filters">
+            <button type="button" class="active" data-task-filter="all">All tasks</button>
+            <button type="button" data-task-filter="monthly">Monthly payments & subscriptions</button>
+            <button type="button" data-task-filter="pending">Pending</button>
+          </div>
+          <section class="task-goal-grid"><article class="table-card"><div class="card-heading"><div><p>Tasks</p><h2>My tasks</h2></div></div><div id="all-tasks" class="all-tasks"></div></article><article class="table-card"><div class="card-heading"><div><p>Goals</p><h2>Savings goals</h2></div></div><div id="all-goals" class="all-goals"></div></article></section>
+        </div>
+
+        <div class="view" id="view-credits">
+          <section class="section-toolbar"><div><h2>Credits given</h2><p>Track who owes you, repayments, and outstanding balances.</p></div><button class="add-button" id="add-credit" type="button">+ Add credit</button></section>
+          <section class="table-card credit-table-card"><table id="credit-table"><thead><tr><th>Given to</th><th>Date given</th><th>Amount given</th><th>Returned · dates</th><th>Balance</th><th class="align-right">Actions</th></tr></thead><tbody id="credit-list"></tbody></table></section>
+        </div>
+
+        <div class="view" id="view-settings">
+          <section class="section-toolbar"><div><h2>Settings</h2><p>Manage your account preferences.</p></div></section>
+          <section class="settings-card"><div class="settings-row"><div><strong>Profile name</strong><span>Shown across your notebook</span></div><input id="settings-name" value="Alex Morgan" /></div><div class="settings-row"><div><strong>Email notifications</strong><span>Weekly reports and reminders</span></div><label class="switch"><input type="checkbox" checked /><span></span></label></div><button class="primary-button settings-save" id="settings-save">Save changes</button></section>
+          <section class="category-management">
+            <h2>Transaction categories</h2>
+            <p>Create categories that will appear in the transaction form.</p>
+            <div class="category-create-row">
+              <input id="new-category" type="text" maxlength="32" placeholder="New category name" />
+              <button class="add-button" id="create-category" type="button">Add category</button>
+            </div>
+            <div class="category-items" id="settings-category-list"></div>
+          </section>
+        </div>
+      </section>
+    </main>
+
+    <dialog id="add-dialog">
+      <form id="add-form">
+        <button class="dialog-close" id="close-add-dialog" type="button" aria-label="Close">×</button>
+        <p class="eyebrow" id="dialog-eyebrow">Add item</p>
+        <h2 id="dialog-title">New transaction</h2>
+        <div class="field amount-row" id="amount-field"><div><label for="dialog-value">Amount</label><input id="dialog-value" type="number" min="0.01" step="0.01" /></div><div><label for="dialog-currency">Currency</label><select id="dialog-currency"><option value="AED">AED</option><option value="INR">INR</option></select></div></div>
+        <div class="field"><label for="dialog-category">Category</label><select id="dialog-category" required></select></div>
+        <div class="field"><label for="dialog-type">Type</label><select id="dialog-type"><option value="Expense">Expense</option><option value="Income">Income</option></select></div>
+        <div class="field"><label for="dialog-date">Date</label><input id="dialog-date" type="date" required /></div>
+        <div class="field" id="task-name-field" hidden><label for="dialog-name">Task name</label><input id="dialog-name" /></div>
+        <button class="primary-button" id="dialog-submit" type="submit">Save</button>
+      </form>
+    </dialog>
+    <dialog id="planner-dialog">
+      <form id="planner-form">
+        <button class="dialog-close" id="close-planner-dialog" type="button" aria-label="Close">×</button>
+        <p class="eyebrow" id="planner-eyebrow">Tasks & Goals</p>
+        <h2 id="planner-title">Add task</h2>
+        <div class="field" id="planner-name-field"><label for="planner-name">Name</label><input id="planner-name" maxlength="80" required /></div>
+        <div class="field planner-amount-row" id="planner-amount-row">
+          <div class="field"><label for="planner-amount" id="planner-amount-label">Amount</label><input id="planner-amount" type="number" min="0.01" step="0.01" /></div>
+          <div class="field" id="planner-currency-field"><label for="planner-currency">Currency</label><select id="planner-currency"><option value="AED">AED</option><option value="INR">INR</option></select></div>
+        </div>
+        <div class="field" id="planner-date-field"><label for="planner-date" id="planner-date-label">Due date</label><input id="planner-date" type="date" /></div>
+        <div class="field" id="planner-note-field" hidden><label for="planner-note">Note</label><textarea class="planner-note" id="planner-note" maxlength="240"></textarea></div>
+        <div class="field" id="planner-repeat-field"><label for="planner-repeat">Schedule</label><select id="planner-repeat"><option value="once">One-time task</option><option value="monthly">Monthly payment / subscription</option></select></div>
+        <button class="primary-button" id="planner-submit" type="submit">Save</button>
+      </form>
+    </dialog>
+    <dialog id="credit-dialog">
+      <form id="credit-form">
+        <button class="dialog-close" id="close-credit-dialog" type="button" aria-label="Close">×</button>
+        <p class="eyebrow">Credits given</p>
+        <h2 id="credit-dialog-title">Add credit</h2>
+        <div class="field"><label for="credit-name">Given to</label><input id="credit-name" maxlength="80" required /></div>
+        <div class="field"><label for="credit-date">Date given</label><input id="credit-date" type="date" required /></div>
+        <div class="field amount-row"><div><label for="credit-amount">Amount</label><input id="credit-amount" type="number" min="0.01" step="0.01" required /></div><div><label for="credit-currency">Currency</label><select id="credit-currency"><option value="AED">AED</option><option value="INR">INR</option></select></div></div>
+        <button class="primary-button" type="submit">Save credit</button>
+      </form>
+    </dialog>
+    <dialog id="credit-return-dialog">
+      <form id="credit-return-form">
+        <button class="dialog-close" id="close-credit-return-dialog" type="button" aria-label="Close">×</button>
+        <p class="eyebrow">Record repayment</p>
+        <h2 id="credit-return-title">Add return</h2>
+        <div class="field"><label for="credit-return-amount">Amount returned</label><input id="credit-return-amount" type="number" min="0.01" step="0.01" required /></div>
+        <div class="field"><label for="credit-return-date">Date returned</label><input id="credit-return-date" type="date" required /></div>
+        <button class="primary-button" type="submit">Save repayment</button>
+      </form>
+    </dialog>
+    <dialog id="reset-dialog"><form method="dialog"><button class="dialog-close" value="cancel" aria-label="Close">×</button><p class="eyebrow">Account recovery</p><h2>Reset your password</h2><p class="dialog-copy">Enter your email and we'll send you a reset link.</p><div class="field"><label for="reset-email">Email address</label><input id="reset-email" type="email" autocomplete="email" placeholder="you@example.com" required /></div><button class="primary-button" id="send-reset" type="button">Send reset link</button></form></dialog>
+
+    <script type="module" src="script.js"></script>
+  </body>
+</html>
