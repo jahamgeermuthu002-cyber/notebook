@@ -34,6 +34,13 @@ let currency = localStorage.getItem("notebook-currency") || "AED";
 let transactionFilter = "all";
 let activeDashboardPeriod = "daily";
 let activeCustomRange = null;
+const defaultDashboardCharts = {
+  cashflow: { enabled: true, type: "area" },
+  spending: { enabled: true, type: "doughnut" }
+};
+let dashboardCharts = structuredClone(defaultDashboardCharts);
+let dashboardWidgetHeights = {};
+let completingTaskIndex = null;
 
 const spendingCategories = [
   { name: "Housing", value: 34, color: "#7167df" },
@@ -46,6 +53,8 @@ let transactionCategories = [...defaultTransactionCategories];
 let credits = [];
 let editingCreditIndex = null;
 let returningCreditIndex = null;
+let stickyNotes = [];
+let editingStickyNoteIndex = null;
 
 const defaultGoals = [
   { name: "Emergency fund", current: 4200, target: 6000, color: "#7167df" },
@@ -186,13 +195,13 @@ onAuthStateChanged(auth, (user) => {
   setAuthFeedback(authErrorMessage(error.code));
 });
 
-document.querySelector("#sign-out").addEventListener("click", async () => {
+document.querySelectorAll("[data-sign-out]").forEach((button) => button.addEventListener("click", async () => {
   try {
     await signOut(auth);
   } catch (error) {
     window.alert(authErrorMessage(error.code));
   }
-});
+}));
 
 function enterDashboard(name) {
   authApp.hidden = true;
@@ -204,6 +213,12 @@ function enterDashboard(name) {
   goals = JSON.parse(localStorage.getItem(`notebook-goals-${currentUser.uid}`) || "null") || structuredClone(defaultGoals);
   tasks = JSON.parse(localStorage.getItem(`notebook-tasks-${currentUser.uid}`) || "null") || structuredClone(defaultTasks);
   credits = JSON.parse(localStorage.getItem(`notebook-credits-${currentUser.uid}`) || "null") || [];
+  stickyNotes = JSON.parse(localStorage.getItem(`notebook-notes-${currentUser.uid}`) || "null") || [];
+  const savedDashboardCharts = JSON.parse(localStorage.getItem(`notebook-dashboard-charts-${currentUser.uid}`) || "null");
+  dashboardCharts = normalizeDashboardCharts(savedDashboardCharts);
+  dashboardWidgetHeights = JSON.parse(localStorage.getItem(`notebook-dashboard-heights-${currentUser.uid}`) || "null") || {};
+  applyDashboardCharts();
+  applyDashboardWidgetHeights();
   ensureCurrentMonthlyPayments();
   taskFilter = "all";
   document.querySelectorAll("[data-task-filter]").forEach((button) => button.classList.toggle("active", button.dataset.taskFilter === taskFilter));
@@ -218,6 +233,8 @@ function enterDashboard(name) {
   renderGoals();
   renderTransactions();
   renderCredits();
+  renderStickyNotes();
+  renderDashboardChartSettings();
   renderSettingsCategories();
 }
 
@@ -378,9 +395,141 @@ function renderDashboard(period, customRange) {
   document.querySelector("#expense-total").textContent = formatMoney(expense);
   document.querySelector("#balance-total").textContent = formatMoney(income - expense);
   document.querySelector("#spending-total").textContent = formatCompactMoney(expense);
-  drawCashflowChart(chartData);
-  drawSpendingChart();
+  if (!document.querySelector('[data-dashboard-widget="cashflow"]').hidden) drawCashflowChart(chartData);
+  if (!document.querySelector('[data-dashboard-widget="spending"]').hidden) drawSpendingChart();
 }
+
+function normalizeDashboardCharts(saved) {
+  const charts = structuredClone(defaultDashboardCharts);
+  for (const [name, types] of Object.entries({ cashflow: ["area", "line", "bar"], spending: ["doughnut", "pie", "bar"] })) {
+    const stored = saved?.[name];
+    if (!stored) continue;
+    charts[name].enabled = Boolean(stored.enabled);
+    if (types.includes(stored.type)) charts[name].type = stored.type;
+  }
+  return charts;
+}
+
+function applyDashboardCharts() {
+  document.querySelectorAll("[data-dashboard-widget]").forEach((widget) => {
+    const chart = dashboardCharts[widget.dataset.dashboardWidget];
+    if (chart) widget.hidden = !chart.enabled;
+  });
+}
+
+function saveDashboardCharts() {
+  localStorage.setItem(`notebook-dashboard-charts-${currentUser.uid}`, JSON.stringify(dashboardCharts));
+  applyDashboardCharts();
+  renderDashboardChartSettings();
+  if (document.querySelector("#view-dashboard").classList.contains("active")) {
+    renderDashboard(activeDashboardPeriod, activeCustomRange);
+  }
+}
+
+function renderDashboardChartSettings() {
+  const settings = document.querySelector("#dashboard-chart-settings");
+  if (!settings) return;
+  const chartDefinitions = {
+    cashflow: { label: "Cash flow", types: [["area", "Area"], ["line", "Line"], ["bar", "Bar"]] },
+    spending: { label: "Spending by category", types: [["doughnut", "Doughnut"], ["pie", "Pie"], ["bar", "Bar"]] }
+  };
+  settings.innerHTML = Object.entries(chartDefinitions)
+    .filter(([name]) => dashboardCharts[name].enabled)
+    .map(([name, chart]) => `<div class="dashboard-chart-setting"><div><strong>${chart.label}</strong><span>Choose how this chart appears</span></div><select data-chart-type="${name}" aria-label="${chart.label} chart style">${chart.types.map(([value, label]) => `<option value="${value}" ${dashboardCharts[name].type === value ? "selected" : ""}>${label}</option>`).join("")}</select><button class="table-action delete-action" type="button" data-remove-dashboard-chart="${name}">Remove</button></div>`)
+    .join("") || '<p class="empty-chart-settings">No charts on the dashboard. Add one above.</p>';
+
+  const addSelect = document.querySelector("#add-dashboard-chart");
+  const addButton = document.querySelector("#add-chart-to-dashboard");
+  const available = Object.keys(chartDefinitions).filter((name) => !dashboardCharts[name].enabled);
+  [...addSelect.options].forEach((option) => {
+    option.disabled = dashboardCharts[option.value].enabled;
+  });
+  if (available.length) addSelect.value = available[0];
+  addSelect.disabled = available.length === 0;
+  addButton.disabled = available.length === 0;
+  addButton.textContent = available.length ? "Add chart" : "All charts added";
+}
+
+document.querySelector("#dashboard-chart-settings").addEventListener("change", (event) => {
+  const select = event.target.closest("[data-chart-type]");
+  if (!select) return;
+  dashboardCharts[select.dataset.chartType].type = select.value;
+  saveDashboardCharts();
+});
+
+document.querySelector("#dashboard-chart-settings").addEventListener("click", (event) => {
+  const button = event.target.closest("[data-remove-dashboard-chart]");
+  if (!button) return;
+  dashboardCharts[button.dataset.removeDashboardChart].enabled = false;
+  saveDashboardCharts();
+});
+
+document.querySelector("#add-chart-to-dashboard").addEventListener("click", () => {
+  const name = document.querySelector("#add-dashboard-chart").value;
+  if (!name || dashboardCharts[name]?.enabled === undefined) return;
+  dashboardCharts[name].enabled = true;
+  saveDashboardCharts();
+});
+
+function applyDashboardWidgetHeights() {
+  document.querySelectorAll(".dashboard-widget").forEach((widget) => {
+    const name = widget.dataset.dashboardWidget;
+    if (!window.matchMedia("(max-width: 620px)").matches) {
+      widget.style.height = "";
+      if (name === "spending") {
+        widget.querySelector(".donut-wrap").style.width = "";
+        widget.querySelector(".donut-wrap").style.height = "";
+      }
+      return;
+    }
+    const height = Number(dashboardWidgetHeights[name]);
+    if (!Number.isFinite(height) || height <= 0) return;
+    const minimumHeight = name === "cashflow" ? 245 : name === "spending" ? 260 : 170;
+    const boundedHeight = Math.max(minimumHeight, Math.min(720, height));
+    widget.style.height = `${boundedHeight}px`;
+    if (name === "spending") {
+      const chartSize = Math.max(108, Math.min(190, Math.round(boundedHeight * .48)));
+      const donut = widget.querySelector(".donut-wrap");
+      donut.style.width = `${chartSize}px`;
+      donut.style.height = `${chartSize}px`;
+    }
+  });
+}
+
+document.querySelectorAll("[data-widget-resize]").forEach((handle) => {
+  handle.addEventListener("pointerdown", (event) => {
+    if (!window.matchMedia("(max-width: 620px)").matches) return;
+    event.preventDefault();
+    const widget = handle.closest(".dashboard-widget");
+    const name = widget.dataset.dashboardWidget;
+    const initialHeight = widget.getBoundingClientRect().height;
+    const startY = event.clientY;
+    const minimumHeight = name === "cashflow" ? 245 : name === "spending" ? 260 : 170;
+    const maximumHeight = 720;
+    handle.setPointerCapture(event.pointerId);
+    const onMove = (moveEvent) => {
+      const height = Math.round(Math.max(minimumHeight, Math.min(maximumHeight, initialHeight + moveEvent.clientY - startY)));
+      widget.style.height = `${height}px`;
+      if (name === "spending") {
+        const chartSize = Math.max(108, Math.min(190, Math.round(height * .48)));
+        const donut = widget.querySelector(".donut-wrap");
+        donut.style.width = `${chartSize}px`;
+        donut.style.height = `${chartSize}px`;
+      }
+    };
+    const onEnd = () => {
+      handle.removeEventListener("pointermove", onMove);
+      handle.removeEventListener("pointerup", onEnd);
+      handle.removeEventListener("pointercancel", onEnd);
+      dashboardWidgetHeights[name] = Math.round(widget.getBoundingClientRect().height);
+      localStorage.setItem(`notebook-dashboard-heights-${currentUser.uid}`, JSON.stringify(dashboardWidgetHeights));
+      if (name === "cashflow" || name === "spending") renderDashboard(activeDashboardPeriod, activeCustomRange);
+    };
+    handle.addEventListener("pointermove", onMove);
+    handle.addEventListener("pointerup", onEnd);
+    handle.addEventListener("pointercancel", onEnd);
+  });
+});
 
 function formatCompactMoney(value) {
   const symbol = currency === "INR" ? "₹" : "AED ";
@@ -400,6 +549,7 @@ function drawCashflowChart(data) {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, rect.width, chartHeight);
   const compact = rect.width < 380;
+  const chartType = dashboardCharts.cashflow.type;
   const left = compact ? 54 : 72, right = 12, top = compact ? 14 : 22, bottom = compact ? 28 : 38;
   const width = Math.max(0, rect.width - left - right);
   const height = chartHeight - top - bottom;
@@ -433,32 +583,42 @@ function drawCashflowChart(data) {
     data.labels.forEach((label, index) => ctx.fillText(label, xFor(index), top + height + 12));
     return;
   }
+  if (chartType === "bar") {
+    const groupWidth = Math.min(compact ? 30 : 48, width / Math.max(data.labels.length, 1) * .68);
+    const barWidth = Math.max(2, groupWidth / 2.2);
+    data.labels.forEach((_, index) => {
+      const center = xFor(index);
+      [[data.income[index], "#7167df", -barWidth / 2 - 1], [data.expense[index], "#e78994", barWidth / 2 + 1]].forEach(([value, color, offset]) => {
+        const barHeight = Number(value) / axisMax * height;
+        if (barHeight <= 0) return;
+        ctx.fillStyle = color;
+        ctx.fillRect(center + offset, top + height - barHeight, barWidth, barHeight);
+      });
+    });
+  }
   const drawSeries = (values, color, fillColor) => {
-    if (!values.length) return;
+    if (!values.length || chartType === "bar") return;
     if (values.length === 1) {
-      const x = xFor(0);
-      const barWidth = compact ? 22 : 34;
-      const base = top + height;
-      const barHeight = Math.max(2, values[0] / axisMax * height);
-      const gradient = ctx.createLinearGradient(0, base - barHeight, 0, base);
-      gradient.addColorStop(0, color);
-      gradient.addColorStop(1, fillColor);
-      ctx.fillStyle = gradient;
-      ctx.fillRect(x + (color === "#7167df" ? -barWidth - 3 : 3), base - barHeight, barWidth, barHeight);
+      ctx.beginPath();
+      ctx.arc(xFor(0), yFor(values[0]), compact ? 4 : 5, 0, Math.PI * 2);
+      ctx.fillStyle = color;
+      ctx.fill();
       return;
     }
     const points = values.map((value, index) => ({ x: xFor(index), y: yFor(value) }));
-    ctx.beginPath();
-    ctx.moveTo(points[0].x, top + height);
-    ctx.lineTo(points[0].x, points[0].y);
-    points.slice(1).forEach((point) => ctx.lineTo(point.x, point.y));
-    ctx.lineTo(points[points.length - 1].x, top + height);
-    ctx.closePath();
-    const gradient = ctx.createLinearGradient(0, top, 0, top + height);
-    gradient.addColorStop(0, fillColor);
-    gradient.addColorStop(1, "rgba(255,255,255,0)");
-    ctx.fillStyle = gradient;
-    ctx.fill();
+    if (chartType === "area") {
+      ctx.beginPath();
+      ctx.moveTo(points[0].x, top + height);
+      ctx.lineTo(points[0].x, points[0].y);
+      points.slice(1).forEach((point) => ctx.lineTo(point.x, point.y));
+      ctx.lineTo(points[points.length - 1].x, top + height);
+      ctx.closePath();
+      const gradient = ctx.createLinearGradient(0, top, 0, top + height);
+      gradient.addColorStop(0, fillColor);
+      gradient.addColorStop(1, "rgba(255,255,255,0)");
+      ctx.fillStyle = gradient;
+      ctx.fill();
+    }
 
     ctx.beginPath();
     points.forEach((point, index) => index ? ctx.lineTo(point.x, point.y) : ctx.moveTo(point.x, point.y));
@@ -477,8 +637,10 @@ function drawCashflowChart(data) {
       ctx.stroke();
     });
   };
-  drawSeries(data.income, "#7167df", "rgba(113,103,223,.22)");
-  drawSeries(data.expense, "#e78994", "rgba(231,137,148,.18)");
+  if (chartType !== "bar") {
+    drawSeries(data.income, "#7167df", "rgba(113,103,223,.22)");
+    drawSeries(data.expense, "#e78994", "rgba(231,137,148,.18)");
+  }
 
   ctx.textAlign = "center";
   ctx.textBaseline = "top";
@@ -501,12 +663,34 @@ function drawSpendingChart() {
   const center = size / 2;
   const outerRadius = size * .36;
   const innerRadius = size * .23;
-  let start = -Math.PI/2;
-  spendingCategories.forEach((category) => {
-    const angle = category.value/100*Math.PI*2;
-    ctx.beginPath();ctx.arc(center,center,outerRadius,start,start+angle);ctx.arc(center,center,innerRadius,start+angle,start,true);ctx.closePath();ctx.fillStyle=category.color;ctx.fill();
-    start += angle;
-  });
+  const chartType = dashboardCharts.spending.type;
+  if (chartType === "bar") {
+    const rowHeight = size / spendingCategories.length;
+    spendingCategories.forEach((category, index) => {
+      const barY = index * rowHeight + rowHeight * .35;
+      const barHeight = rowHeight * .3;
+      const barWidth = (size - 12) * category.value / 100;
+      ctx.fillStyle = "#eef0f4";
+      ctx.fillRect(6, barY, size - 12, barHeight);
+      ctx.fillStyle = category.color;
+      ctx.fillRect(6, barY, barWidth, barHeight);
+    });
+  } else {
+    let start = -Math.PI/2;
+    spendingCategories.forEach((category) => {
+      const angle = category.value/100*Math.PI*2;
+      ctx.beginPath();
+      if (chartType === "pie") {
+        ctx.moveTo(center, center);
+        ctx.arc(center,center,outerRadius,start,start+angle);
+      } else {
+        ctx.arc(center,center,outerRadius,start,start+angle);
+        ctx.arc(center,center,innerRadius,start+angle,start,true);
+      }
+      ctx.closePath();ctx.fillStyle=category.color;ctx.fill();
+      start += angle;
+    });
+  }
   document.querySelector("#category-list").innerHTML = spendingCategories.map((item) => `<div class="category-item"><span><i style="background:${item.color}"></i>${item.name}</span><strong>${item.value}%</strong></div>`).join("");
 }
 
@@ -551,21 +735,30 @@ function renderTasks() {
     return true;
   });
   const renderTaskRows = (entries, showActions) => entries.map(({ task,index }) => {
-    const dueDate = task.done && task.paidDate
-      ? `Paid ${formatDateLabel(task.paidDate)}`
+    const completedDate = task.completedDate || task.paidDate;
+    const completionVerb = task.recurrence === "monthly" ? "Paid" : "Completed";
+    const dueDate = task.done
+      ? `${completionVerb} ${completedDate ? formatDateLabel(completedDate) : "date not recorded"}${task.completedTime ? ` at ${formatTimeLabel(task.completedTime)}` : ""}`
       : `Due ${formatDateLabel(task.dueDate)}`;
     const recurrence = task.recurrence === "monthly" ? "Monthly payment / subscription" : "One-time task";
     const amount = task.amount ? ` · ${formatMoney(task.amount, task.currency || "AED")}` : "";
     const toggleLabel = task.recurrence === "monthly" ? (task.done ? "Mark unpaid" : "Mark paid") : (task.done ? "Mark pending" : "Complete task");
-    return `<div class="task-row ${task.done ? "done" : ""}" data-task="${index}"><button class="task-check" aria-label="${toggleLabel}: ${escapeHtml(task.name)}" aria-pressed="${Boolean(task.done)}"></button><span class="task-name">${escapeHtml(task.name)}<span class="task-details">${recurrence} · ${escapeHtml(dueDate)} · ${task.done ? "Complete" : "Pending"}${amount}</span></span>${showActions ? `<span class="task-actions"><button class="table-action" data-task-edit="${index}">Edit</button><button class="table-action delete-action" data-task-delete="${index}">Delete</button></span>` : ""}</div>`;
+    return `<div class="task-row ${task.done ? "done" : ""}" data-task="${index}"><button class="task-check" aria-label="${toggleLabel}: ${escapeHtml(task.name)}" aria-pressed="${Boolean(task.done)}"></button><span class="task-name">${escapeHtml(task.name)}<span class="task-details">${recurrence} · ${escapeHtml(dueDate)} · ${task.done ? "Closed" : "Pending"}${amount}</span></span>${showActions ? `<span class="task-actions"><button class="table-action" data-task-edit="${index}">Edit</button><button class="table-action delete-action" data-task-delete="${index}">Delete</button></span>` : ""}</div>`;
   }).join("");
   document.querySelector("#today-tasks").innerHTML = renderTaskRows(taskEntries.slice(0,3), false) || "<p>No tasks yet.</p>";
   document.querySelector("#all-tasks").innerHTML = renderTaskRows(filteredTasks, true) || "<p>No tasks match this filter.</p>";
   document.querySelectorAll(".task-row").forEach((row) => row.querySelector(".task-check").addEventListener("click", () => {
     const task = tasks[Number(row.dataset.task)];
-    task.done = !task.done;
-    task.paidDate = task.recurrence === "monthly" && task.done ? todayISODate() : "";
-    saveTasks();
+    const index = Number(row.dataset.task);
+    if (task.done) {
+      task.done = false;
+      task.paidDate = "";
+      task.completedDate = "";
+      task.completedTime = "";
+      saveTasks();
+    } else {
+      openTaskCompleteDialog(index);
+    }
   }));
   document.querySelectorAll("[data-task-edit]").forEach((button) => button.addEventListener("click", () => openPlannerDialog("task", Number(button.dataset.taskEdit))));
   document.querySelectorAll("[data-task-delete]").forEach((button) => button.addEventListener("click", () => {
@@ -581,6 +774,38 @@ function renderTasks() {
     saveTasks();
   }));
 }
+
+function formatTimeLabel(value) {
+  if (!value) return "";
+  const [hours, minutes] = value.split(":").map(Number);
+  const time = new Date();
+  time.setHours(hours, minutes, 0, 0);
+  return new Intl.DateTimeFormat("en", { hour: "numeric", minute: "2-digit" }).format(time);
+}
+
+function openTaskCompleteDialog(index) {
+  completingTaskIndex = index;
+  const now = new Date();
+  document.querySelector("#task-complete-name").textContent = tasks[index]?.name || "";
+  document.querySelector("#task-complete-date").value = todayISODate();
+  document.querySelector("#task-complete-time").value = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+  document.querySelector("#task-complete-dialog").showModal();
+}
+
+const taskCompleteDialog = document.querySelector("#task-complete-dialog");
+document.querySelector("#close-task-complete-dialog").addEventListener("click", () => taskCompleteDialog.close());
+document.querySelector("#task-complete-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  if (!event.currentTarget.reportValidity()) return;
+  const task = tasks[completingTaskIndex];
+  if (!task) return;
+  task.done = true;
+  task.completedDate = document.querySelector("#task-complete-date").value;
+  task.completedTime = document.querySelector("#task-complete-time").value;
+  task.paidDate = task.recurrence === "monthly" ? task.completedDate : "";
+  saveTasks();
+  taskCompleteDialog.close();
+});
 
 function todayISODate() {
   const now = new Date();
@@ -642,7 +867,7 @@ function ensureCurrentMonthlyPayments() {
       const day = Math.min(latest.dueDay || 1, new Date(year, month + 1, 0).getDate());
       dueDate = new Date(year, month, day);
       const isoDate = `${dueDate.getFullYear()}-${String(dueDate.getMonth() + 1).padStart(2, "0")}-${String(dueDate.getDate()).padStart(2, "0")}`;
-      latest = { ...latest, id: createLocalId(), dueDate: isoDate, done: false, paidDate: "" };
+      latest = { ...latest, id: createLocalId(), dueDate: isoDate, done: false, paidDate: "", completedDate: "", completedTime: "" };
       tasks.push(latest);
       changed = true;
       year = dueDate.getFullYear();
@@ -671,7 +896,7 @@ function renderTransactions() {
     .map((item, index) => ({ item, index }))
     .filter(({ item }) => transactionFilter === "all" || item.type === transactionFilter);
   document.querySelector("#transaction-table").innerHTML = visibleTransactions.length
-    ? visibleTransactions.map(({ item, index }) => `<tr><td>${escapeHtml(item.date || item.dateISO)}</td><td><div class="transaction-name"><span class="transaction-dot">${item.type==="Income"?"↗":"↘"}</span><strong>${escapeHtml(item.name || item.category)}</strong></div></td><td>${escapeHtml(item.category)}</td><td>${escapeHtml(item.type)}</td><td class="align-right"><strong style="color:${item.amount>0?"#4a9970":"#d26470"}">${item.amount>0?"+":""}${formatMoney(item.amount,item.currency || "AED")}</strong></td><td class="align-right"><button class="table-action edit-action" data-edit="${index}" aria-label="Edit transaction">Edit</button><button class="table-action delete-action" data-delete="${index}" aria-label="Delete transaction">Delete</button></td></tr>`).join("")
+    ? visibleTransactions.map(({ item, index }) => `<tr><td>${escapeHtml(item.date || item.dateISO)}</td><td><strong>${escapeHtml(item.name || item.category)}</strong></td><td>${escapeHtml(item.category)}</td><td><span class="transaction-type ${item.type === "Income" ? "income" : "expense"}">${escapeHtml(item.type)}</span></td><td class="align-right"><strong class="${item.amount > 0 ? "amount-income" : "amount-expense"}">${item.amount > 0 ? "+" : ""}${formatMoney(item.amount,item.currency || "AED")}</strong></td><td class="align-right"><button class="table-action edit-action" data-edit="${index}" aria-label="Edit transaction">Edit</button><button class="table-action delete-action" data-delete="${index}" aria-label="Delete transaction">Delete</button></td></tr>`).join("")
     : '<tr><td colspan="6">No transactions match this filter.</td></tr>';
   document.querySelectorAll("[data-edit]").forEach((button) => button.addEventListener("click", () => openEditDialog(Number(button.dataset.edit))));
   document.querySelectorAll("[data-delete]").forEach((button) => button.addEventListener("click", () => {
@@ -708,6 +933,77 @@ function saveCredits() {
   localStorage.setItem(`notebook-credits-${currentUser.uid}`, JSON.stringify(credits));
   renderCredits();
 }
+
+function renderStickyNotes() {
+  const container = document.querySelector("#dashboard-notes");
+  container.innerHTML = stickyNotes.length
+    ? stickyNotes.map((note, index) => {
+      const color = ["cream", "blue", "pink", "green", "lavender"].includes(note.color) ? note.color : "cream";
+      return `<article class="sticky-note sticky-note-${color}"><div class="sticky-note-heading"><strong>${escapeHtml(note.title)}</strong><span><button type="button" data-note-edit="${index}">Edit</button><button type="button" data-note-delete="${index}">Delete</button></span></div><p>${escapeHtml(note.content)}</p></article>`;
+    }).join("")
+    : '<p class="empty-sticky-notes">No notes yet. Add a note to keep a reminder here.</p>';
+}
+
+function saveStickyNotes() {
+  localStorage.setItem(`notebook-notes-${currentUser.uid}`, JSON.stringify(stickyNotes));
+  renderStickyNotes();
+}
+
+const stickyNoteDialog = document.querySelector("#sticky-note-dialog");
+document.querySelector("#add-note").addEventListener("click", () => openStickyNoteDialog());
+document.querySelector("#close-sticky-note-dialog").addEventListener("click", () => stickyNoteDialog.close());
+
+function openStickyNoteDialog(index = null) {
+  editingStickyNoteIndex = index;
+  const note = index === null ? null : stickyNotes[index];
+  document.querySelector("#sticky-note-title").textContent = note ? "Edit sticky note" : "New sticky note";
+  document.querySelector("#sticky-note-heading").value = note?.title || "";
+  document.querySelector("#sticky-note-content").value = note?.content || "";
+  document.querySelector("#sticky-note-color").value = note?.color || "cream";
+  stickyNoteDialog.showModal();
+}
+
+document.querySelector("#dashboard-notes").addEventListener("click", (event) => {
+  const editButton = event.target.closest("[data-note-edit]");
+  if (editButton) {
+    openStickyNoteDialog(Number(editButton.dataset.noteEdit));
+    return;
+  }
+  const deleteButton = event.target.closest("[data-note-delete]");
+  if (!deleteButton) return;
+  const index = Number(deleteButton.dataset.noteDelete);
+  if (!confirm(`Delete the "${stickyNotes[index]?.title || "this"}" note?`)) return;
+  stickyNotes.splice(index, 1);
+  saveStickyNotes();
+});
+
+document.querySelector("#sticky-note-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  if (!event.currentTarget.reportValidity()) return;
+  const titleField = document.querySelector("#sticky-note-heading");
+  const contentField = document.querySelector("#sticky-note-content");
+  const title = titleField.value.trim();
+  const content = contentField.value.trim();
+  if (!title || !content) {
+    const emptyField = !title ? titleField : contentField;
+    emptyField.setCustomValidity("Please enter a title and note.");
+    emptyField.reportValidity();
+    return;
+  }
+  const note = {
+    title,
+    content,
+    color: document.querySelector("#sticky-note-color").value
+  };
+  if (editingStickyNoteIndex === null) stickyNotes.unshift(note);
+  else stickyNotes[editingStickyNoteIndex] = note;
+  saveStickyNotes();
+  stickyNoteDialog.close();
+});
+
+document.querySelectorAll("#sticky-note-heading, #sticky-note-content").forEach((field) => {
+  field.addEventListener("input", () => field.setCustomValidity(""));
+});
 
 const creditDialog = document.querySelector("#credit-dialog");
 const creditReturnDialog = document.querySelector("#credit-return-dialog");
@@ -1057,6 +1353,8 @@ document.querySelector("#planner-form").addEventListener("submit", (event) => {
       currency: document.querySelector("#planner-currency").value,
       done: existing?.done || false,
       paidDate: existing?.paidDate || "",
+      completedDate: existing?.completedDate || "",
+      completedTime: existing?.completedTime || "",
       seriesId: document.querySelector("#planner-repeat").value === "monthly"
         ? existing?.seriesId || createLocalId()
         : null,
@@ -1107,6 +1405,7 @@ function saveTransactions() {
 
 window.addEventListener("resize", () => {
   if (!dashboardApp.hidden && document.querySelector("#view-dashboard").classList.contains("active")) {
+    applyDashboardWidgetHeights();
     renderDashboard(activeDashboardPeriod, activeCustomRange);
   }
 });

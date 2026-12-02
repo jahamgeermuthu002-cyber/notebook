@@ -283,18 +283,17 @@
     <main id="dashboard-app" class="dashboard-app" hidden>
       <aside class="sidebar">
         <div class="brand sidebar-brand">
-          <span class="brand-mark" aria-hidden="true"><span></span><span></span></span>
           <span>Notebook</span>
         </div>
         <nav class="nav-list" aria-label="Main navigation">
-          <button class="nav-item active" data-view="dashboard"><span class="nav-icon">⌂</span><span>Dashboard</span></button>
-          <button class="nav-item" data-view="money"><span class="nav-icon">↗</span><span>Money Tracker</span></button>
-          <button class="nav-item" data-view="tasks"><span class="nav-icon">✓</span><span>Tasks & Goals</span></button>
-          <button class="nav-item" data-view="credits"><span class="nav-icon">◎</span><span>Credits</span></button>
+          <button class="nav-item active" data-view="dashboard">Dashboard</button>
+          <button class="nav-item" data-view="money">Money Tracker</button>
+          <button class="nav-item" data-view="tasks">Tasks & Goals</button>
+          <button class="nav-item" data-view="credits">Credits</button>
+          <button class="nav-item" data-view="settings">Settings</button>
         </nav>
         <div class="sidebar-bottom">
-          <button class="nav-item" data-view="settings"><span class="nav-icon">⚙</span><span>Settings</span></button>
-          <button class="nav-item" id="sign-out"><span class="nav-icon">↪</span><span>Sign out</span></button>
+          <button class="nav-item" data-sign-out>Sign out</button>
           <div class="profile-mini"><div class="profile-avatar" id="profile-avatar">A</div><div><strong id="profile-name">Alex Morgan</strong><span>Personal account</span></div></div>
         </div>
       </aside>
@@ -310,8 +309,8 @@
               <option value="AED">AED</option>
               <option value="INR">INR</option>
             </select>
-            <button class="icon-button" aria-label="Notifications">♢</button>
-            <button class="add-button" id="quick-add">+ Add new</button>
+            <button class="view-link mobile-settings-link" type="button" data-view-target="settings">Settings</button>
+            <button class="add-button" id="quick-add">Add new</button>
           </div>
         </header>
 
@@ -346,7 +345,7 @@
               <option value="November">November</option>
               <option value="December">December</option>
             </select>
-            <button class="date-button" id="custom-date-button"><span>▦</span> Custom dates</button>
+            <button class="date-button" id="custom-date-button">Custom dates</button>
           </section>
           <section class="custom-dates" id="custom-dates" hidden>
             <label>From<input type="date" id="date-from" /></label>
@@ -360,39 +359,48 @@
             <article class="summary-card balance-card"><div><p>Net balance</p><strong id="balance-total">$3,060</strong><span class="summary-period">Income minus expenses</span></div></article>
           </section>
           <section class="dashboard-counts">
-            <button type="button" class="dashboard-count-card" data-view-target="tasks"><div><span>Pending tasks & payments</span><strong id="pending-task-count">0</strong></div><b>→</b></button>
-            <button type="button" class="dashboard-count-card" data-view-target="tasks"><div><span>Active savings goals</span><strong id="active-goal-count">0</strong></div><b>→</b></button>
+            <button type="button" class="dashboard-count-card" data-view-target="tasks"><div><span>Pending tasks & payments</span><strong id="pending-task-count">0</strong></div><span class="dashboard-count-link">View tasks</span></button>
+            <button type="button" class="dashboard-count-card" data-view-target="tasks"><div><span>Active savings goals</span><strong id="active-goal-count">0</strong></div><span class="dashboard-count-link">View goals</span></button>
           </section>
 
           <section class="dashboard-grid">
-            <article class="chart-card cashflow-card">
+            <article class="chart-card cashflow-card dashboard-widget" data-dashboard-widget="cashflow">
               <div class="card-heading"><div><p>Cash flow</p><h2>Income vs. expenses</h2></div><div class="chart-legend"><span><i class="income-dot"></i>Income</span><span><i class="expense-dot"></i>Expense</span></div></div>
               <canvas id="cashflow-chart" height="260"></canvas>
+              <button class="widget-resize-handle" type="button" data-widget-resize aria-label="Resize cash flow chart widget">Resize</button>
             </article>
-            <article class="chart-card spending-card">
+            <article class="chart-card spending-card dashboard-widget" data-dashboard-widget="spending">
               <div class="card-heading"><div><p>Spending</p><h2>By category</h2></div></div>
               <div class="donut-wrap"><canvas id="spending-chart" width="190" height="190"></canvas><div class="donut-center"><strong id="spending-total">$5.18k</strong><span>Total</span></div></div>
               <div class="category-list" id="category-list"></div>
+              <button class="widget-resize-handle" type="button" data-widget-resize aria-label="Resize spending chart widget">Resize</button>
             </article>
-            <article class="chart-card goals-card">
+            <article class="chart-card goals-card dashboard-widget" data-dashboard-widget="goals">
               <div class="card-heading"><div><p>Goals</p><h2>Progress</h2></div><button class="view-link" data-view-target="tasks">View all</button></div>
               <div id="goal-list" class="goal-list"></div>
+              <button class="widget-resize-handle" type="button" data-widget-resize aria-label="Resize goals widget">Resize</button>
             </article>
-            <article class="chart-card tasks-card">
+            <article class="chart-card tasks-card dashboard-widget" data-dashboard-widget="tasks">
               <div class="card-heading"><div><p>Today</p><h2>Tasks</h2></div><button class="view-link" data-view-target="tasks">View all</button></div>
               <div id="today-tasks" class="today-tasks"></div>
+              <button class="widget-resize-handle" type="button" data-widget-resize aria-label="Resize tasks widget">Resize</button>
+            </article>
+            <article class="chart-card notes-card dashboard-widget" data-dashboard-widget="notes">
+              <div class="card-heading"><div><p>Notes</p><h2>Sticky notes</h2></div><button class="view-link" id="add-note" type="button">Add note</button></div>
+              <div id="dashboard-notes" class="dashboard-notes"></div>
+              <button class="widget-resize-handle" type="button" data-widget-resize aria-label="Resize sticky notes widget">Resize</button>
             </article>
           </section>
         </div>
 
         <div class="view" id="view-money">
-          <section class="section-toolbar"><div><h2>Money Tracker</h2><p>Review your income and spending.</p></div><div class="money-toolbar-actions"><select id="transaction-filter" aria-label="Filter income and expense transactions"><option value="all">All transactions</option><option value="Income">Income</option><option value="Expense">Expenses</option></select><button class="add-button" id="add-transaction">+ Add transaction</button></div></section>
+          <section class="section-toolbar"><div><h2>Money Tracker</h2><p>Review your income and spending.</p></div><div class="money-toolbar-actions"><select id="transaction-filter" aria-label="Filter income and expense transactions"><option value="all">All transactions</option><option value="Income">Income</option><option value="Expense">Expenses</option></select><button class="add-button" id="add-transaction">Add transaction</button></div></section>
           <section class="table-card"><table><thead><tr><th>Date</th><th>Transaction</th><th>Category</th><th>Type</th><th class="align-right">Amount</th><th class="align-right">Actions</th></tr></thead><tbody id="transaction-table"></tbody></table></section>
-          <div class="export-row"><button class="export-button" id="export-transactions" type="button">Export transactions (CSV) ↓</button></div>
+          <div class="export-row"><button class="export-button" id="export-transactions" type="button">Export transactions (CSV)</button></div>
         </div>
 
         <div class="view" id="view-tasks">
-          <section class="section-toolbar"><div><h2>Tasks & Goals</h2><p>Tasks, monthly payments, subscriptions, and savings goals.</p></div><div class="money-toolbar-actions"><button class="add-button" id="add-task">+ Add task</button><button class="add-button" id="add-goal">+ Add goal</button></div></section>
+          <section class="section-toolbar"><div><h2>Tasks & Goals</h2><p>Tasks, monthly payments, subscriptions, and savings goals.</p></div><div class="money-toolbar-actions"><button class="add-button" id="add-task">Add task</button><button class="add-button" id="add-goal">Add goal</button></div></section>
           <div class="task-filter-row" id="task-filters">
             <button type="button" class="active" data-task-filter="all">All tasks</button>
             <button type="button" data-task-filter="monthly">Monthly payments & subscriptions</button>
@@ -402,13 +410,13 @@
         </div>
 
         <div class="view" id="view-credits">
-          <section class="section-toolbar"><div><h2>Credits given</h2><p>Track who owes you, repayments, and outstanding balances.</p></div><button class="add-button" id="add-credit" type="button">+ Add credit</button></section>
+          <section class="section-toolbar"><div><h2>Credits given</h2><p>Track who owes you, repayments, and outstanding balances.</p></div><button class="add-button" id="add-credit" type="button">Add credit</button></section>
           <section class="table-card credit-table-card"><table id="credit-table"><thead><tr><th>Given to</th><th>Date given</th><th>Amount given</th><th>Returned · dates</th><th>Balance</th><th class="align-right">Actions</th></tr></thead><tbody id="credit-list"></tbody></table></section>
         </div>
 
         <div class="view" id="view-settings">
           <section class="section-toolbar"><div><h2>Settings</h2><p>Manage your account preferences.</p></div></section>
-          <section class="settings-card"><div class="settings-row"><div><strong>Profile name</strong><span>Shown across your notebook</span></div><input id="settings-name" value="Alex Morgan" /></div><div class="settings-row"><div><strong>Email notifications</strong><span>Weekly reports and reminders</span></div><label class="switch"><input type="checkbox" checked /><span></span></label></div><button class="primary-button settings-save" id="settings-save">Save changes</button></section>
+          <section class="settings-card"><div class="settings-row"><div><strong>Profile name</strong><span>Shown across your notebook</span></div><input id="settings-name" value="Alex Morgan" /></div><div class="settings-row"><div><strong>Email notifications</strong><span>Weekly reports and reminders</span></div><label class="switch"><input type="checkbox" checked /><span></span></label></div><button class="primary-button settings-save" id="settings-save">Save changes</button><button class="secondary-button settings-sign-out" type="button" data-sign-out>Sign out</button></section>
           <section class="category-management">
             <h2>Transaction categories</h2>
             <p>Create categories that will appear in the transaction form.</p>
@@ -417,6 +425,16 @@
               <button class="add-button" id="create-category" type="button">Add category</button>
             </div>
             <div class="category-items" id="settings-category-list"></div>
+          </section>
+          <section class="category-management dashboard-settings">
+            <h2>Dashboard charts</h2>
+            <p>Add or remove charts and choose how each one is displayed.</p>
+            <div class="chart-add-row">
+              <label for="add-dashboard-chart">Add a chart</label>
+              <div><select id="add-dashboard-chart"><option value="cashflow">Cash flow</option><option value="spending">Spending by category</option></select><button class="add-button" id="add-chart-to-dashboard" type="button">Add chart</button></div>
+            </div>
+            <div id="dashboard-chart-settings" class="dashboard-chart-settings"></div>
+            <p class="widget-resize-help">On a phone, drag the resize handle at the bottom of a dashboard widget to change its height.</p>
           </section>
         </div>
       </section>
@@ -449,6 +467,28 @@
         <div class="field" id="planner-note-field" hidden><label for="planner-note">Note</label><textarea class="planner-note" id="planner-note" maxlength="240"></textarea></div>
         <div class="field" id="planner-repeat-field"><label for="planner-repeat">Schedule</label><select id="planner-repeat"><option value="once">One-time task</option><option value="monthly">Monthly payment / subscription</option></select></div>
         <button class="primary-button" id="planner-submit" type="submit">Save</button>
+      </form>
+    </dialog>
+    <dialog id="task-complete-dialog">
+      <form id="task-complete-form">
+        <button class="dialog-close" id="close-task-complete-dialog" type="button" aria-label="Close">×</button>
+        <p class="eyebrow">Task completion</p>
+        <h2>When was it completed?</h2>
+        <p class="dialog-copy" id="task-complete-name"></p>
+        <div class="field"><label for="task-complete-date">Completion date</label><input id="task-complete-date" type="date" required /></div>
+        <div class="field"><label for="task-complete-time">Completion time</label><input id="task-complete-time" type="time" required /></div>
+        <button class="primary-button" type="submit">Close task</button>
+      </form>
+    </dialog>
+    <dialog id="sticky-note-dialog">
+      <form id="sticky-note-form">
+        <button class="dialog-close" id="close-sticky-note-dialog" type="button" aria-label="Close">×</button>
+        <p class="eyebrow">Dashboard notes</p>
+        <h2 id="sticky-note-title">New sticky note</h2>
+        <div class="field"><label for="sticky-note-heading">Title</label><input id="sticky-note-heading" maxlength="60" required /></div>
+        <div class="field"><label for="sticky-note-content">Note</label><textarea class="planner-note" id="sticky-note-content" maxlength="500" required></textarea></div>
+        <div class="field"><label for="sticky-note-color">Note color</label><select id="sticky-note-color"><option value="cream">Cream</option><option value="blue">Blue</option><option value="pink">Pink</option><option value="green">Green</option><option value="lavender">Lavender</option></select></div>
+        <button class="primary-button" type="submit">Save note</button>
       </form>
     </dialog>
     <dialog id="credit-dialog">
