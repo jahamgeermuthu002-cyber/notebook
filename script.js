@@ -8,6 +8,18 @@ import {
   signOut,
   updateProfile
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {
+  getMessaging,
+  getToken,
+  isSupported,
+  onMessage
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging.js";
+import {
+  doc,
+  getFirestore,
+  serverTimestamp,
+  setDoc
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const firebaseApp = initializeApp({
   apiKey: "AIzaSyA9x_hw9Hr3ZTC0hXUn5W3mgHib04AzECE",
@@ -19,7 +31,11 @@ const firebaseApp = initializeApp({
   measurementId: "G-YF5CR6GGCN"
 });
 const auth = getAuth(firebaseApp);
+const firestore = getFirestore(firebaseApp);
+const firebaseVapidKey = "BDhdFMGZrAYB7MUgZHRmNMR35yaSqHcAPEfPP_6RaOIRC06KsIhAp1sAApIchMMzFT6L_LKTnQpMyANlgol1ss8";
 let currentUser = null;
+let messagingInstance = null;
+let foregroundMessageListenerAttached = false;
 localStorage.removeItem("notebook-account");
 
 const authApp = document.querySelector("#auth-app");
@@ -29,6 +45,8 @@ const nameField = document.querySelector("#name-field");
 const fullName = document.querySelector("#full-name");
 const username = document.querySelector("#username");
 const password = document.querySelector("#password");
+const pushNotificationStatus = document.querySelector("#push-notification-status");
+const enablePushNotificationsButton = document.querySelector("#enable-push-notifications");
 let signUpMode = false;
 let currency = localStorage.getItem("notebook-currency") || "AED";
 let transactionFilter = "all";
@@ -182,6 +200,125 @@ function setAuthFeedback(message) {
   document.querySelector("#auth-feedback").textContent = message;
 }
 
+function pushDeviceStorageKey(uid) {
+  return `notebook-push-device-${uid}`;
+}
+
+function setPushNotificationStatus(message, isError = false) {
+  pushNotificationStatus.textContent = message;
+  pushNotificationStatus.dataset.error = String(isError);
+}
+
+function updatePushNotificationStatus() {
+  if (!("Notification" in window) || !("serviceWorker" in navigator)) {
+    setPushNotificationStatus("This browser does not support web push notifications.");
+    return;
+  }
+  if (Notification.permission === "denied") {
+    setPushNotificationStatus("Notifications are blocked in this browser's site settings.");
+    return;
+  }
+  const registeredDeviceId = currentUser
+    ? localStorage.getItem(pushDeviceStorageKey(currentUser.uid))
+    : null;
+  enablePushNotificationsButton.textContent = registeredDeviceId ? "Refresh registration" : "Enable this device";
+  setPushNotificationStatus(
+    registeredDeviceId
+      ? "This browser is registered to receive push notifications."
+      : "Enable notifications on this device to receive a test push."
+  );
+}
+
+async function getMessagingServiceWorkerRegistration() {
+  const workerUrl = new URL("./firebase-messaging-sw.js", import.meta.url);
+  const appScope = new URL("./", import.meta.url).href;
+  const registrations = await navigator.serviceWorker.getRegistrations();
+  const existingMessagingRegistration = registrations.find((registration) =>
+    [registration.active, registration.waiting, registration.installing]
+      .some((worker) => worker?.scriptURL === workerUrl.href)
+  );
+  if (existingMessagingRegistration) return existingMessagingRegistration;
+
+  if (registrations.some((registration) => registration.scope === appScope)) {
+    throw new Error("An existing service worker uses this site scope. Integrate FCM into it before registering another worker.");
+  }
+  return navigator.serviceWorker.register(workerUrl.href, { scope: appScope });
+}
+
+function createPushDeviceId() {
+  const randomBytes = new Uint8Array(16);
+  crypto.getRandomValues(randomBytes);
+  return Array.from(randomBytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+async function enablePushNotifications() {
+  if (!currentUser) {
+    setPushNotificationStatus("Sign in before registering this device.", true);
+    return;
+  }
+  if (!window.isSecureContext || !("Notification" in window) || !("serviceWorker" in navigator)) {
+    setPushNotificationStatus("Push notifications require a supported browser and a secure HTTPS connection.", true);
+    return;
+  }
+
+  const user = currentUser;
+  const button = enablePushNotificationsButton;
+  button.disabled = true;
+  button.textContent = "Enabling...";
+  setPushNotificationStatus("Waiting for notification permission...");
+  try {
+    const permission = await Notification.requestPermission();
+    if (permission !== "granted") {
+      throw new Error(permission === "denied"
+        ? "Notification permission is blocked in this browser's site settings."
+        : "Notification permission was not granted.");
+    }
+    if (!(await isSupported())) {
+      throw new Error("Firebase Cloud Messaging is not supported by this browser.");
+    }
+
+    const serviceWorkerRegistration = await getMessagingServiceWorkerRegistration();
+    messagingInstance ||= getMessaging(firebaseApp);
+    const token = await getToken(messagingInstance, {
+      vapidKey: firebaseVapidKey,
+      serviceWorkerRegistration
+    });
+    if (!token) throw new Error("Firebase did not return a registration token.");
+    if (!currentUser || currentUser.uid !== user.uid) {
+      throw new Error("Your signed-in account changed before registration finished. Please try again.");
+    }
+
+    const storageKey = pushDeviceStorageKey(user.uid);
+    const deviceId = localStorage.getItem(storageKey) || createPushDeviceId();
+    await setDoc(doc(firestore, "users", user.uid, "devices", deviceId), {
+      token,
+      updatedAt: serverTimestamp()
+    }, { merge: true });
+    localStorage.setItem(storageKey, deviceId);
+    button.textContent = "Refresh registration";
+    setPushNotificationStatus("This browser is registered. Send a test message from Firebase Console to verify delivery.");
+
+    if (!foregroundMessageListenerAttached) {
+      onMessage(messagingInstance, (payload) => {
+        const notification = payload.notification || payload.data || {};
+        const message = [notification.title, notification.body].filter(Boolean).join(" — ");
+        showToast(message || "Test push notification received.");
+      });
+      foregroundMessageListenerAttached = true;
+    }
+  } catch (error) {
+    const message = error.code === "permission-denied"
+      ? "Firestore denied device registration. Add a user-only rule for this user's devices."
+      : error.message || "Unknown error.";
+    setPushNotificationStatus(`Could not register this device: ${message}`, true);
+    button.textContent = "Enable this device";
+  } finally {
+    button.disabled = false;
+  }
+}
+
+enablePushNotificationsButton.addEventListener("click", enablePushNotifications);
+
 function authErrorMessage(code) {
   const messages = {
     "auth/email-already-in-use": "An account already exists for this email. Sign in instead.",
@@ -259,6 +396,7 @@ function enterDashboard(name) {
   renderDashboardChartSettings();
   renderSettingsCategories();
   renderBudgets();
+  updatePushNotificationStatus();
 }
 
 document.querySelectorAll(".nav-item[data-view]").forEach((button) => {

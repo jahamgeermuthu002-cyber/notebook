@@ -312,6 +312,10 @@
 
       <section class="workspace">
         <header class="topbar">
+          <div class="mobile-app-identity">
+            <strong>NOTEBOOK</strong>
+            <span>Personal Finance</span>
+          </div>
           <div class="topbar-heading">
             <button class="mobile-menu-toggle" id="mobile-menu-toggle" type="button" aria-label="Open navigation" aria-controls="mobile-navigation" aria-expanded="false"><span class="menu-dots" aria-hidden="true"></span></button>
             <div>
@@ -320,17 +324,22 @@
             </div>
           </div>
           <div class="topbar-actions">
-            <button class="topbar-notifications" id="notifications-button" type="button" data-view-target="tasks" aria-label="Notifications: pending tasks and payments">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg>
-              <span class="notification-count" id="notification-count">0</span>
-            </button>
+            <div class="mobile-header-icons">
+              <button class="topbar-notifications" id="notifications-button" type="button" data-view-target="tasks" aria-label="Notifications: pending tasks and payments">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg>
+                <span class="notification-count" id="notification-count">0</span>
+              </button>
+              <button class="mobile-settings-link" type="button" data-view-target="settings" aria-label="Settings">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z"/><path d="m19.4 15 .1.1 1 1.7-1.7 2.9-2-.5a7.8 7.8 0 0 1-1.6.9l-.5 2h-3.4l-.5-2a7.8 7.8 0 0 1-1.6-.9l-2 .5-1.7-2.9 1-1.7a7.2 7.2 0 0 1 0-1.9l-1-1.7 1.7-2.9 2 .5a7.8 7.8 0 0 1 1.6-.9l.5-2h3.4l.5 2a7.8 7.8 0 0 1 1.6.9l2-.5 1.7 2.9-1 1.7a7.2 7.2 0 0 1-.1 1.9Z"/></svg>
+              </button>
+            </div>
             <select class="currency-select" id="currency-select" aria-label="Currency">
               <option value="AED">AED</option>
               <option value="INR">INR</option>
             </select>
-            <button class="view-link mobile-settings-link" type="button" data-view-target="settings">Settings</button>
-            <button class="add-button" id="quick-add">Add new</button>
+            <button class="add-button" id="quick-add"><svg class="quick-add-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg><span class="quick-add-desktop-label">Add new</span><span class="quick-add-mobile-label">Add Transaction</span></button>
           </div>
+          <p class="mobile-header-subtitle">Manage your money</p>
         </header>
 
         <div class="view active dashboard-view" id="view-dashboard">
@@ -469,6 +478,15 @@
         <div class="view" id="view-settings">
           <section class="section-toolbar"><div><h2>Settings</h2><p>Manage your account preferences.</p></div></section>
           <section class="settings-card"><div class="settings-row"><div><strong>Profile name</strong><span>Shown across your notebook</span></div><input id="settings-name" value="Alex Morgan" /></div><div class="settings-row"><div><strong>Dark appearance</strong><span>Use a darker palette across Notebook</span></div><label class="switch"><input id="theme-toggle" type="checkbox" /><span></span></label></div><div class="settings-row"><div><strong>Email notifications</strong><span>Weekly reports and reminders</span></div><label class="switch"><input type="checkbox" checked /><span></span></label></div><button class="primary-button settings-save" id="settings-save">Save changes</button><button class="secondary-button settings-sign-out" type="button" data-sign-out>Sign out</button></section>
+          <section class="settings-card push-settings-card" aria-label="Push notifications">
+            <div class="settings-row">
+              <div>
+                <strong>Push notifications</strong>
+                <span id="push-notification-status" role="status" aria-live="polite">Enable notifications on this device to receive a test push.</span>
+              </div>
+              <button class="secondary-button" id="enable-push-notifications" type="button">Enable this device</button>
+            </div>
+          </section>
           <section class="category-management">
             <h2>Transaction categories</h2>
             <p>Create categories that will appear in the transaction form.</p>
