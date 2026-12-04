@@ -32,6 +32,8 @@ const password = document.querySelector("#password");
 let signUpMode = false;
 let currency = localStorage.getItem("notebook-currency") || "AED";
 let transactionFilter = "all";
+let transactionSearch = "";
+let transactionSort = "newest";
 let activeDashboardPeriod = "daily";
 let activeCustomRange = null;
 const defaultDashboardCharts = {
@@ -47,14 +49,10 @@ let dashboardCharts = structuredClone(defaultDashboardCharts);
 let dashboardWidgetHeights = {};
 let dashboardWidgetWidths = {};
 let dashboardWidgetOrder = [];
+let budgets = [];
+let editingBudgetIndex = null;
 let completingTaskIndex = null;
 
-const spendingCategories = [
-  { name: "Housing", value: 34, color: "#7167df" },
-  { name: "Food", value: 24, color: "#9b92ef" },
-  { name: "Transport", value: 18, color: "#f1a3aa" },
-  { name: "Other", value: 24, color: "#d9dce5" }
-];
 const defaultTransactionCategories = ["Housing", "Food", "Transport", "Income", "Health", "Shopping", "Other"];
 let transactionCategories = [...defaultTransactionCategories];
 let credits = [];
@@ -89,6 +87,15 @@ const defaultTransactions = [
   { name: "Train pass", category: "Transport", date: "Nov 27", type: "Expense", amount: -95 }
 ];
 let transactions = [];
+let toastTimer = 0;
+
+function applyTheme(theme = localStorage.getItem("notebook-theme") || "light") {
+  document.documentElement.dataset.theme = theme;
+  const toggle = document.querySelector("#theme-toggle");
+  if (toggle) toggle.checked = theme === "dark";
+}
+
+applyTheme();
 
 document.querySelector("#password-toggle").addEventListener("click", (event) => {
   const showPassword = password.type === "password";
@@ -221,6 +228,8 @@ function enterDashboard(name) {
   tasks = JSON.parse(localStorage.getItem(`notebook-tasks-${currentUser.uid}`) || "null") || structuredClone(defaultTasks);
   credits = JSON.parse(localStorage.getItem(`notebook-credits-${currentUser.uid}`) || "null") || [];
   stickyNotes = JSON.parse(localStorage.getItem(`notebook-notes-${currentUser.uid}`) || "null") || [];
+  budgets = JSON.parse(localStorage.getItem(`notebook-budgets-${currentUser.uid}`) || "null") || [];
+  ensureCurrentRecurringTransactions();
   const savedDashboardCharts = JSON.parse(localStorage.getItem(`notebook-dashboard-charts-${currentUser.uid}`) || "null");
   dashboardCharts = normalizeDashboardCharts(savedDashboardCharts);
   renderDashboardChartInstances();
@@ -238,6 +247,7 @@ function enterDashboard(name) {
   document.querySelector("#profile-name").textContent = name;
   document.querySelector("#profile-avatar").textContent = name.charAt(0).toUpperCase();
   document.querySelector("#settings-name").value = name;
+  document.querySelector("#total-balance-currency").textContent = currency;
   document.querySelector("#topbar-date").textContent = new Intl.DateTimeFormat("en", { weekday:"long", month:"long", day:"numeric" }).format(new Date());
   activeCustomRange = null;
   renderDashboard("daily");
@@ -248,12 +258,19 @@ function enterDashboard(name) {
   renderStickyNotes();
   renderDashboardChartSettings();
   renderSettingsCategories();
+  renderBudgets();
 }
 
 document.querySelectorAll(".nav-item[data-view]").forEach((button) => {
-  button.addEventListener("click", () => switchView(button.dataset.view));
+  button.addEventListener("click", () => switchView(button.dataset.view, button.dataset.transactionFilter));
 });
 document.querySelectorAll("[data-view-target]").forEach((button) => button.addEventListener("click", () => switchView(button.dataset.viewTarget)));
+document.querySelectorAll("[data-mobile-view]").forEach((button) => button.addEventListener("click", () => {
+  const view = button.dataset.mobileView;
+  switchView(view, view === "money" ? "all" : null);
+}));
+document.querySelector("#bottom-nav-more").addEventListener("click", () => mobileMenuToggle.click());
+document.querySelectorAll("[data-add-goal]").forEach((button) => button.addEventListener("click", () => openPlannerDialog("goal")));
 
 const mobileNavigation = document.querySelector("#mobile-navigation");
 const mobileMenuToggle = document.querySelector("#mobile-menu-toggle");
@@ -271,6 +288,7 @@ mobileMenuToggle.addEventListener("click", () => {
   mobileNavigation.setAttribute("aria-hidden", String(!isOpen));
   mobileMenuToggle.setAttribute("aria-expanded", String(isOpen));
   mobileMenuToggle.setAttribute("aria-label", isOpen ? "Close navigation" : "Open navigation");
+  document.querySelector("#bottom-nav-more").setAttribute("aria-expanded", String(isOpen));
   if (isOpen) mobileNavigation.querySelector(".nav-item.active")?.focus();
 });
 
@@ -296,19 +314,44 @@ function closeMobileNavigation(restoreFocus = true) {
   mobileNavigation.setAttribute("aria-hidden", String(mobileNavigationMediaQuery.matches));
   mobileMenuToggle.setAttribute("aria-expanded", "false");
   mobileMenuToggle.setAttribute("aria-label", "Open navigation");
+  document.querySelector("#bottom-nav-more").setAttribute("aria-expanded", "false");
   if (wasOpen && restoreFocus && mobileNavigationMediaQuery.matches) {
     mobileMenuToggle.focus();
   }
 }
 
-function switchView(view) {
+function switchView(view, filter = null) {
   closeMobileNavigation();
-  document.querySelectorAll(".nav-item").forEach((item) => item.classList.toggle("active", item.dataset.view === view));
+  if (view === "money" && filter) {
+    transactionFilter = filter;
+    document.querySelector("#transaction-filter").value = filter;
+    renderTransactions();
+  }
+  document.querySelectorAll(".nav-item").forEach((item) => {
+    const active = item.dataset.view === view
+      && (view !== "money" || (item.dataset.transactionFilter || "all") === transactionFilter);
+    item.classList.toggle("active", active);
+  });
+  document.querySelectorAll("[data-mobile-view]").forEach((item) => item.classList.toggle("active", item.dataset.mobileView === (view === "budgets" || view === "savings" ? "tasks" : view === "reports" || view === "credits" || view === "settings" ? "" : view)));
+  document.querySelector("#bottom-nav-more").classList.toggle("active", ["budgets", "savings", "reports", "credits", "settings"].includes(view));
   document.querySelectorAll(".view").forEach((panel) => panel.classList.remove("active"));
   document.querySelector(`#view-${view}`).classList.add("active");
-  document.querySelector("#page-title").textContent = view === "tasks" ? "Tasks & Goals" : view === "money" ? "Money Tracker" : view.charAt(0).toUpperCase() + view.slice(1);
-  document.querySelector("#quick-add").hidden = view === "money";
+  const pageTitles = {
+    dashboard: "Dashboard",
+    money: transactionFilter === "all" ? "Transactions" : transactionFilter === "Expense" ? "Expenses" : transactionFilter === "Income" ? "Income" : "Transactions",
+    tasks: "Tasks & Payments",
+    savings: "Savings Goals",
+    budgets: "Budgets",
+    reports: "Reports",
+    credits: "Credits",
+    settings: "Settings"
+  };
+  document.querySelector("#page-title").textContent = pageTitles[view];
+  document.querySelector("#quick-add").hidden = view === "money" || view === "budgets" || view === "reports" || view === "savings";
   if (view === "dashboard") renderDashboard(activeDashboardPeriod, activeCustomRange);
+  if (view === "reports") renderReports();
+  if (view === "budgets") renderBudgets();
+  if (view === "savings") renderGoals();
 }
 
 document.querySelectorAll("#period-tabs button").forEach((button) => button.addEventListener("click", () => {
@@ -375,18 +418,20 @@ function dashboardRange(period, customRange) {
   if (period === "daily") return { start: todayStart, end: tomorrow, unit: "day" };
   if (period === "week") {
     const start = new Date(todayStart);
-    start.setDate(start.getDate() - 6);
+    start.setDate(start.getDate() - ((start.getDay() + 6) % 7));
     return { start, end: tomorrow, unit: "day" };
   }
-  if (period === "month") {
-    const start = new Date(todayStart);
-    start.setDate(start.getDate() - 29);
-    return { start, end: tomorrow, unit: "week" };
-  }
+  if (period === "month") return { start: new Date(today.getFullYear(), today.getMonth(), 1), end: tomorrow, unit: "week" };
+  if (period === "lastMonth") return {
+    start: new Date(today.getFullYear(), today.getMonth() - 1, 1),
+    end: new Date(today.getFullYear(), today.getMonth(), 1),
+    unit: "week"
+  };
   if (period === "6months") {
     const start = new Date(today.getFullYear(), today.getMonth() - 5, 1);
     return { start, end: tomorrow, unit: "month" };
   }
+  if (period === "year") return { start: new Date(today.getFullYear(), 0, 1), end: tomorrow, unit: "month" };
   if (period === "custom" && customRange) {
     const start = toLocalDate(customRange.from);
     const end = toLocalDate(customRange.to);
@@ -433,7 +478,7 @@ function createCashflowBuckets(range) {
     const bucket = buckets.find((item) => date >= item.start && date < item.end);
     if (!bucket) return;
     if (transaction.type === "Income") bucket.income += Math.abs(Number(transaction.amount) || 0);
-    else bucket.expense += Math.abs(Number(transaction.amount) || 0);
+    else if (transaction.type === "Expense") bucket.expense += Math.abs(Number(transaction.amount) || 0);
   });
   return buckets;
 }
@@ -445,6 +490,16 @@ function renderDashboard(period, customRange) {
   const buckets = createCashflowBuckets(range);
   const income = buckets.reduce((total, bucket) => total + bucket.income, 0);
   const expense = buckets.reduce((total, bucket) => total + bucket.expense, 0);
+  const totalBalance = transactions.reduce((total, transaction) => {
+    if ((transaction.currency || "AED") !== currency || transaction.type === "Transfer") return total;
+    return total + (Number(transaction.amount) || 0);
+  }, 0);
+  const savings = goals.reduce((total, goal) => total + ((goal.currency || "AED") === currency ? Number(goal.current) || 0 : 0), 0)
+    + transactions.reduce((total, transaction) => total + (
+      transaction.type === "Savings" && (transaction.currency || "AED") === currency
+        ? Math.abs(Number(transaction.amount) || 0)
+        : 0
+    ), 0);
   const chartData = {
     labels: buckets.map((bucket) => bucket.label),
     income: buckets.map((bucket) => bucket.income),
@@ -453,6 +508,12 @@ function renderDashboard(period, customRange) {
   document.querySelector("#income-total").textContent = formatMoney(income);
   document.querySelector("#expense-total").textContent = formatMoney(expense);
   document.querySelector("#balance-total").textContent = formatMoney(income - expense);
+  document.querySelector("#total-balance").textContent = formatMoney(totalBalance);
+  document.querySelector("#total-balance-currency").textContent = currency;
+  document.querySelector("#savings-total").textContent = formatMoney(savings);
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+  document.querySelector("#dashboard-greeting").textContent = `${greeting}, ${document.querySelector("#profile-name").textContent}`;
   document.querySelector("#spending-total").textContent = formatCompactMoney(expense);
   if (!document.querySelector('[data-dashboard-widget="cashflow"]').hidden) drawCashflowChart(chartData);
   if (!document.querySelector('[data-dashboard-widget="spending"]').hidden) drawSpendingChart();
@@ -470,6 +531,62 @@ function renderDashboard(period, customRange) {
       );
     }
   });
+  if (document.querySelector("#view-reports").classList.contains("active")) renderReports();
+  if (document.querySelector("#view-budgets").classList.contains("active")) renderBudgets();
+}
+
+function renderReports() {
+  const range = dashboardRange("6months", null);
+  const buckets = createCashflowBuckets(range);
+  drawCashflowChart({
+    labels: buckets.map((bucket) => bucket.label),
+    income: buckets.map((bucket) => bucket.income),
+    expense: buckets.map((bucket) => bucket.expense)
+  }, "area", document.querySelector("#report-cashflow-chart"));
+  const totals = document.querySelector("#report-monthly-totals");
+  let startingSavings = goals.reduce((sum, goal) => {
+    if ((goal.currency || "AED") !== currency) return sum;
+    const contributions = (goal.contributions || []).reduce((value, item) => value + (Number(item.amount) || 0), 0);
+    return sum + Math.max(0, (Number(goal.current) || 0) - contributions);
+  }, 0);
+  const savingsTransactions = transactions.filter((transaction) =>
+    transaction.type === "Savings" && (transaction.currency || "AED") === currency
+  );
+  goals.forEach((goal) => {
+    if ((goal.currency || "AED") !== currency) return;
+    (goal.contributions || []).forEach((contribution) => {
+      const date = contribution.date ? toLocalDate(contribution.date) : null;
+      if (date && date < range.start) startingSavings += Number(contribution.amount) || 0;
+    });
+  });
+  savingsTransactions.forEach((transaction) => {
+    const date = transactionDate(transaction);
+    if (date && date < range.start) startingSavings += Math.abs(Number(transaction.amount) || 0);
+  });
+  let runningSavings = startingSavings;
+  const savingsGrowth = buckets.map((bucket) => {
+    goals.forEach((goal) => {
+      if ((goal.currency || "AED") !== currency) return;
+      (goal.contributions || []).forEach((contribution) => {
+        const date = contribution.date ? toLocalDate(contribution.date) : null;
+        if (date && date >= bucket.start && date < bucket.end) runningSavings += Number(contribution.amount) || 0;
+      });
+    });
+    savingsTransactions.forEach((transaction) => {
+      const date = transactionDate(transaction);
+      if (date && date >= bucket.start && date < bucket.end) runningSavings += Math.abs(Number(transaction.amount) || 0);
+    });
+    return runningSavings;
+  });
+  drawCashflowChart({
+    labels: buckets.map((bucket) => bucket.label),
+    income: savingsGrowth,
+    expense: buckets.map(() => 0)
+  }, "line", document.querySelector("#report-savings-chart"));
+  totals.innerHTML = buckets.map((bucket) => {
+    const net = bucket.income - bucket.expense;
+    return `<div class="report-month-row"><span>${escapeHtml(bucket.label)}</span><span class="amount-income">${formatMoney(bucket.income)}</span><span class="amount-expense">${formatMoney(bucket.expense)}</span><strong class="${net >= 0 ? "amount-income" : "amount-expense"}">${formatMoney(net)}</strong></div>`;
+  }).join("") || "<p>No activity in this period.</p>";
 }
 
 function normalizeDashboardCharts(saved) {
@@ -817,6 +934,14 @@ function drawCashflowChart(data, chartType = dashboardCharts.cashflow.type, canv
   canvas.width = rect.width * dpr;
   canvas.height = chartHeight * dpr;
   const ctx = canvas.getContext("2d");
+  const chartTheme = getComputedStyle(document.documentElement);
+  const incomeColor = chartTheme.getPropertyValue("--chart-income").trim() || "#47a37b";
+  const expenseColor = chartTheme.getPropertyValue("--chart-expense").trim() || "#d96d79";
+  const incomeFill = chartTheme.getPropertyValue("--chart-income-fill").trim() || "rgba(71,163,123,.2)";
+  const expenseFill = chartTheme.getPropertyValue("--chart-expense-fill").trim() || "rgba(217,109,121,.18)";
+  const chartGrid = chartTheme.getPropertyValue("--chart-grid").trim() || "#edf0f4";
+  const chartLabel = chartTheme.getPropertyValue("--chart-label").trim() || "#8b92a2";
+  const chartSurface = chartTheme.getPropertyValue("--surface").trim() || "#fff";
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, rect.width, chartHeight);
   const compact = rect.width < 380;
@@ -828,13 +953,13 @@ function drawCashflowChart(data, chartType = dashboardCharts.cashflow.type, canv
   ctx.font = compact ? "9px DM Sans" : "11px DM Sans";
   ctx.textAlign = "right";
   ctx.textBaseline = "middle";
-  ctx.fillStyle = "#8b92a2";
+  ctx.fillStyle = chartLabel;
   for (let i = 0; i <= 4; i++) {
     const y = top + height * i / 4;
     ctx.beginPath();
     ctx.moveTo(left, y);
     ctx.lineTo(left + width, y);
-    ctx.strokeStyle = "#edf0f4";
+    ctx.strokeStyle = chartGrid;
     ctx.lineWidth = 1;
     ctx.stroke();
     ctx.fillText(formatCompactMoney(axisMax * (4 - i) / 4), left - 10, y);
@@ -847,7 +972,7 @@ function drawCashflowChart(data, chartType = dashboardCharts.cashflow.type, canv
   if (maxValue === 0) {
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillStyle = "#969dab";
+    ctx.fillStyle = chartLabel;
     ctx.fillText("No transactions for this period", left + width / 2, top + height / 2);
     ctx.textBaseline = "top";
     data.labels.forEach((label, index) => ctx.fillText(label, xFor(index), top + height + 12));
@@ -858,7 +983,7 @@ function drawCashflowChart(data, chartType = dashboardCharts.cashflow.type, canv
     const barWidth = Math.max(2, groupWidth / 2.2);
     data.labels.forEach((_, index) => {
       const center = xFor(index);
-      [[data.income[index], "#7167df", -barWidth / 2 - 1], [data.expense[index], "#e78994", barWidth / 2 + 1]].forEach(([value, color, offset]) => {
+      [[data.income[index], incomeColor, -barWidth / 2 - 1], [data.expense[index], expenseColor, barWidth / 2 + 1]].forEach(([value, color, offset]) => {
         const barHeight = Number(value) / axisMax * height;
         if (barHeight <= 0) return;
         ctx.fillStyle = color;
@@ -900,7 +1025,7 @@ function drawCashflowChart(data, chartType = dashboardCharts.cashflow.type, canv
     points.forEach((point) => {
       ctx.beginPath();
       ctx.arc(point.x, point.y, compact ? 2.5 : 3.5, 0, Math.PI * 2);
-      ctx.fillStyle = "#fff";
+      ctx.fillStyle = chartSurface;
       ctx.fill();
       ctx.lineWidth = 2;
       ctx.strokeStyle = color;
@@ -908,17 +1033,38 @@ function drawCashflowChart(data, chartType = dashboardCharts.cashflow.type, canv
     });
   };
   if (chartType !== "bar") {
-    drawSeries(data.income, "#7167df", "rgba(113,103,223,.22)");
-    drawSeries(data.expense, "#e78994", "rgba(231,137,148,.18)");
+    drawSeries(data.income, incomeColor, incomeFill);
+    drawSeries(data.expense, expenseColor, expenseFill);
   }
 
   ctx.textAlign = "center";
   ctx.textBaseline = "top";
-  ctx.fillStyle = "#8b92a2";
+  ctx.fillStyle = chartLabel;
   data.labels.forEach((label, index) => {
     if (compact && data.labels.length > 8 && index % 2 !== 0) return;
     ctx.fillText(label, xFor(index), top + height + 12);
   });
+}
+
+function dashboardExpenseCategories() {
+  const range = dashboardRange(activeDashboardPeriod, activeDashboardPeriod === "custom" ? activeCustomRange : null);
+  const totals = new Map();
+  transactions.forEach((transaction) => {
+    if (transaction.type !== "Expense" || (transaction.currency || "AED") !== currency) return;
+    const date = transactionDate(transaction);
+    if (!date || date < range.start || date >= range.end) return;
+    const category = transaction.category || "Other";
+    totals.set(category, (totals.get(category) || 0) + Math.abs(Number(transaction.amount) || 0));
+  });
+  const palette = ["#6c63d9", "#6db69a", "#e6858f", "#85a7df", "#e4b66b", "#9d8bd8", "#80b6c1"];
+  const entries = [...totals.entries()].sort((a, b) => b[1] - a[1]);
+  const total = entries.reduce((sum, [, amount]) => sum + amount, 0);
+  return entries.map(([name, amount], index) => ({
+    name,
+    amount,
+    value: total ? amount / total * 100 : 0,
+    color: palette[index % palette.length]
+  }));
 }
 
 function drawSpendingChart(
@@ -936,12 +1082,14 @@ function drawSpendingChart(
   const center = size / 2;
   const outerRadius = size * .36;
   const innerRadius = size * .23;
+  const categories = dashboardExpenseCategories();
   if (chartType === "bar") {
-    const rowHeight = size / spendingCategories.length;
-    spendingCategories.forEach((category, index) => {
+    const rowHeight = size / Math.max(categories.length, 1);
+    const maxAmount = Math.max(...categories.map((category) => category.amount), 1);
+    categories.forEach((category, index) => {
       const barY = index * rowHeight + rowHeight * .35;
       const barHeight = rowHeight * .3;
-      const barWidth = (size - 12) * category.value / 100;
+      const barWidth = (size - 12) * category.amount / maxAmount;
       ctx.fillStyle = "#eef0f4";
       ctx.fillRect(6, barY, size - 12, barHeight);
       ctx.fillStyle = category.color;
@@ -949,7 +1097,7 @@ function drawSpendingChart(
     });
   } else {
     let start = -Math.PI/2;
-    spendingCategories.forEach((category) => {
+    categories.forEach((category) => {
       const angle = category.value/100*Math.PI*2;
       ctx.beginPath();
       if (chartType === "pie") {
@@ -962,21 +1110,31 @@ function drawSpendingChart(
       ctx.closePath();ctx.fillStyle=category.color;ctx.fill();
       start += angle;
     });
+    if (!categories.length) {
+      ctx.beginPath();
+      ctx.arc(center, center, outerRadius, 0, Math.PI * 2);
+      ctx.strokeStyle = "#e5e7ee";
+      ctx.lineWidth = outerRadius - innerRadius;
+      ctx.stroke();
+    }
   }
-  categoryList.innerHTML = spendingCategories.map((item) => `<div class="category-item"><span><i style="background:${item.color}"></i>${item.name}</span><strong>${item.value}%</strong></div>`).join("");
+  categoryList.innerHTML = categories.length
+    ? categories.map((item) => `<div class="category-item"><span><i style="background:${item.color}"></i>${escapeHtml(item.name)}</span><strong>${formatMoney(item.amount)}</strong></div>`).join("")
+    : '<p class="empty-chart-settings">No expenses in this period.</p>';
 }
 
 function renderGoals() {
   document.querySelector("#active-goal-count").textContent = goals.filter((goal) => goal.current < goal.target).length;
-  document.querySelector("#goal-list").innerHTML = goals.length
+  const dashboardGoals = goals.length
     ? goals.map((goal) => {
       const percent = goal.target > 0 ? Math.round(goal.current / goal.target * 100) : 0;
       const progress = Math.min(percent, 100);
       return `<div class="goal-item"><div class="goal-top"><span>${escapeHtml(goal.name)}</span><strong>${percent}%</strong></div><div class="goal-bar"><span style="width:${progress}%;background:${goal.color || "#7167df"}"></span></div><div class="goal-meta">${formatMoney(goal.current, goal.currency || "AED")} of ${formatMoney(goal.target, goal.currency || "AED")}</div></div>`;
     }).join("")
     : "<p>No goals yet. Add a goal to start tracking progress.</p>";
+  document.querySelector("#goal-list").innerHTML = dashboardGoals;
 
-  document.querySelector("#all-goals").innerHTML = goals.length
+  const fullGoals = goals.length
     ? goals.map((goal,index) => {
       const percent = goal.target > 0 ? Math.round(goal.current / goal.target * 100) : 0;
       const progress = Math.min(percent, 100);
@@ -984,6 +1142,8 @@ function renderGoals() {
       return `<div class="goal-item-full"><div class="goal-top"><strong>${escapeHtml(goal.name)}</strong><strong>${percent}%</strong></div><div class="goal-meta">${formatMoney(goal.current, goal.currency || "AED")} saved of ${formatMoney(goal.target, goal.currency || "AED")} · Target date: ${escapeHtml(formatDateLabel(goal.targetDate))}</div><div class="goal-bar"><span style="width:${progress}%;background:${goal.color || "#7167df"}"></span></div>${history ? `<div class="goal-history">${history}</div>` : ""}<div class="goal-actions"><button class="table-action" data-goal-contribute="${index}">Add money</button><button class="table-action" data-goal-edit="${index}">Edit</button><button class="table-action delete-action" data-goal-delete="${index}">Delete</button></div></div>`;
     }).join("")
     : "<p>No goals yet. Add your first savings goal.</p>";
+  document.querySelector("#all-goals").innerHTML = fullGoals;
+  document.querySelector("#savings-goal-list").innerHTML = fullGoals;
 
   document.querySelectorAll("[data-goal-contribute]").forEach((button) => button.addEventListener("click", () => openPlannerDialog("contribution", Number(button.dataset.goalContribute))));
   document.querySelectorAll("[data-goal-edit]").forEach((button) => button.addEventListener("click", () => openPlannerDialog("goal", Number(button.dataset.goalEdit))));
@@ -996,7 +1156,11 @@ function renderGoals() {
 }
 
 function renderTasks() {
-  document.querySelector("#pending-task-count").textContent = tasks.filter((task) => !task.done).length;
+  const pendingCount = tasks.filter((task) => !task.done).length;
+  document.querySelector("#pending-task-count").textContent = pendingCount;
+  document.querySelector("#notification-count").textContent = pendingCount;
+  document.querySelector("#notification-count").hidden = pendingCount === 0;
+  document.querySelector("#notifications-button").setAttribute("aria-label", `Notifications: ${pendingCount} pending tasks and payments`);
   const taskEntries = tasks.map((task,index) => ({ task,index })).sort((a, b) => {
     if (a.task.done !== b.task.done) return a.task.done ? 1 : -1;
     return (a.task.dueDate || "").localeCompare(b.task.dueDate || "");
@@ -1092,6 +1256,7 @@ function formatDateLabel(value) {
 function saveGoals() {
   localStorage.setItem(`notebook-goals-${currentUser.uid}`, JSON.stringify(goals));
   renderGoals();
+  renderDashboard(activeDashboardPeriod, activeCustomRange);
 }
 
 function saveTasks() {
@@ -1101,6 +1266,60 @@ function saveTasks() {
 
 function createLocalId() {
   return globalThis.crypto?.randomUUID?.() || `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+}
+
+function ensureCurrentRecurringTransactions() {
+  const currentUserId = currentUser?.uid;
+  if (!currentUserId) return false;
+  let changed = false;
+  transactions.forEach((transaction) => {
+    if (transaction.recurring !== "monthly" || transaction.recurrenceId || !transaction.dateISO) return;
+    transaction.recurrenceId = createLocalId();
+    transaction.recurrenceDay = Number(transaction.dateISO.slice(-2));
+    changed = true;
+  });
+  const series = new Map();
+  transactions.filter((transaction) => transaction.recurring === "monthly").forEach((transaction) => {
+    if (!transaction.recurrenceId) return;
+    const occurrences = series.get(transaction.recurrenceId) || [];
+    occurrences.push(transaction);
+    series.set(transaction.recurrenceId, occurrences);
+  });
+  const today = new Date();
+  const currentMonth = today.getFullYear() * 12 + today.getMonth();
+  for (const occurrences of series.values()) {
+    let latest = occurrences.reduce((previous, current) => (current.dateISO || "") > (previous.dateISO || "") ? current : previous);
+    if (!latest.dateISO) continue;
+    const latestDate = toLocalDate(latest.dateISO);
+    let monthIndex = latestDate.getFullYear() * 12 + latestDate.getMonth();
+    while (monthIndex < currentMonth) {
+      monthIndex += 1;
+      const year = Math.floor(monthIndex / 12);
+      const month = monthIndex % 12;
+      const day = Math.min(latest.recurrenceDay || latestDate.getDate(), new Date(year, month + 1, 0).getDate());
+      const dateISO = `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+      latest = {
+        ...latest,
+        id: createLocalId(),
+        dateISO,
+        date: new Intl.DateTimeFormat("en", { month: "short", day: "2-digit" }).format(new Date(year, month, day))
+      };
+      transactions.push(latest);
+      changed = true;
+    }
+  }
+  if (changed) localStorage.setItem(`notebook-transactions-${currentUserId}`, JSON.stringify(transactions));
+  return changed;
+}
+
+function stopRecurringTransactionSeries(transaction) {
+  if (!transaction.recurrenceId) return;
+  transactions.forEach((item) => {
+    if (item.recurrenceId !== transaction.recurrenceId) return;
+    item.recurring = "once";
+    item.recurrenceId = "";
+    item.recurrenceDay = 0;
+  });
 }
 
 function ensureCurrentMonthlyPayments() {
@@ -1151,10 +1370,20 @@ function ensureCurrentMonthlyPayments() {
 }
 
 document.addEventListener("visibilitychange", () => {
-  if (!document.hidden && currentUser && ensureCurrentMonthlyPayments()) renderTasks();
+  if (document.hidden || !currentUser) return;
+  if (ensureCurrentMonthlyPayments()) renderTasks();
+  if (ensureCurrentRecurringTransactions()) {
+    renderTransactions();
+    renderDashboard(activeDashboardPeriod, activeCustomRange);
+  }
 });
 window.setInterval(() => {
-  if (currentUser && ensureCurrentMonthlyPayments()) renderTasks();
+  if (!currentUser) return;
+  if (ensureCurrentMonthlyPayments()) renderTasks();
+  if (ensureCurrentRecurringTransactions()) {
+    renderTransactions();
+    renderDashboard(activeDashboardPeriod, activeCustomRange);
+  }
 }, 60 * 60 * 1000);
 
 document.querySelectorAll("[data-task-filter]").forEach((button) => button.addEventListener("click", () => {
@@ -1166,17 +1395,122 @@ document.querySelectorAll("[data-task-filter]").forEach((button) => button.addEv
 function renderTransactions() {
   const visibleTransactions = transactions
     .map((item, index) => ({ item, index }))
-    .filter(({ item }) => transactionFilter === "all" || item.type === transactionFilter);
+    .sort((a, b) => {
+      if (transactionSort === "highest" || transactionSort === "lowest") {
+        const difference = Math.abs(Number(a.item.amount) || 0) - Math.abs(Number(b.item.amount) || 0);
+        return transactionSort === "highest" ? -difference : difference;
+      }
+      const dateA = transactionDate(a.item)?.getTime() || 0;
+      const dateB = transactionDate(b.item)?.getTime() || 0;
+      return transactionSort === "oldest" ? dateA - dateB : dateB - dateA;
+    })
+    .filter(({ item }) => transactionFilter === "all" || item.type === transactionFilter)
+    .filter(({ item }) => {
+      if (!transactionSearch) return true;
+      const search = transactionSearch.toLocaleLowerCase();
+      return [item.name, item.category, item.type, item.paymentMethod, item.notes]
+        .some((value) => String(value || "").toLocaleLowerCase().includes(search));
+    });
   document.querySelector("#transaction-table").innerHTML = visibleTransactions.length
-    ? visibleTransactions.map(({ item, index }) => `<tr><td>${escapeHtml(item.date || item.dateISO)}</td><td><strong>${escapeHtml(item.name || item.category)}</strong></td><td>${escapeHtml(item.category)}</td><td><span class="transaction-type ${item.type === "Income" ? "income" : "expense"}">${escapeHtml(item.type)}</span></td><td class="align-right"><strong class="${item.amount > 0 ? "amount-income" : "amount-expense"}">${item.amount > 0 ? "+" : ""}${formatMoney(item.amount,item.currency || "AED")}</strong></td><td class="align-right"><button class="table-action edit-action" data-edit="${index}" aria-label="Edit transaction">Edit</button><button class="table-action delete-action" data-delete="${index}" aria-label="Delete transaction">Delete</button></td></tr>`).join("")
+    ? visibleTransactions.map(({ item, index }) => `<tr><td data-label="Date">${escapeHtml(item.date || item.dateISO)}</td><td data-label="Transaction"><strong>${escapeHtml(item.name || item.category)}</strong>${item.notes || item.paymentMethod ? `<span class="transaction-secondary">${escapeHtml([item.paymentMethod, item.notes].filter(Boolean).join(" · "))}</span>` : ""}</td><td data-label="Category">${escapeHtml(item.category)}</td><td data-label="Type"><span class="transaction-type ${item.type.toLowerCase()}">${escapeHtml(item.type)}</span>${item.recurring === "monthly" ? '<span class="recurring-badge">Monthly</span>' : ""}</td><td data-label="Amount" class="align-right"><strong class="${item.type === "Income" || item.type === "Savings" || item.type === "Transfer" ? "amount-income" : "amount-expense"}">${item.type === "Expense" ? "−" : item.type === "Income" ? "+" : ""}${formatMoney(Math.abs(item.amount),item.currency || "AED")}</strong></td><td data-label="Actions" class="align-right"><button class="table-action edit-action" data-edit="${index}" aria-label="Edit transaction">Edit</button><button class="table-action delete-action" data-delete="${index}" aria-label="Delete transaction">Delete</button></td></tr>`).join("")
     : '<tr><td colspan="6">No transactions match this filter.</td></tr>';
   document.querySelectorAll("[data-edit]").forEach((button) => button.addEventListener("click", () => openEditDialog(Number(button.dataset.edit))));
   document.querySelectorAll("[data-delete]").forEach((button) => button.addEventListener("click", () => {
-    if (!confirm("Delete this transaction?")) return;
-    transactions.splice(Number(button.dataset.delete),1);
+    const index = Number(button.dataset.delete);
+    const transaction = transactions[index];
+    if (!transaction || !confirm(transaction.recurring === "monthly"
+      ? "Delete this recurring transaction and stop future entries?"
+      : "Delete this transaction?")) return;
+    stopRecurringTransactionSeries(transaction);
+    transactions.splice(index, 1);
     saveTransactions();
   }));
 }
+
+function renderBudgets() {
+  const categorySelect = document.querySelector("#budget-category");
+  const currentCategory = categorySelect.value;
+  categorySelect.replaceChildren(...transactionCategories.map((category) => new Option(category, category)));
+  if (transactionCategories.includes(currentCategory)) categorySelect.value = currentCategory;
+
+  const now = new Date();
+  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+  const nextMonth = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+  const list = document.querySelector("#budget-list");
+  list.innerHTML = budgets.length
+    ? budgets.map((budget, index) => {
+      const spent = transactions.reduce((total, transaction) => {
+        const date = transactionDate(transaction);
+        if (transaction.type !== "Expense"
+          || transaction.category !== budget.category
+          || (transaction.currency || "AED") !== (budget.currency || "AED")
+          || !date || date < monthStart || date >= nextMonth) return total;
+        return total + Math.abs(Number(transaction.amount) || 0);
+      }, 0);
+      const percent = budget.amount > 0 ? Math.round(spent / budget.amount * 100) : 0;
+      return `<article class="budget-card"><div class="budget-card-heading"><div><p>Monthly limit</p><h3>${escapeHtml(budget.category)}</h3></div><div class="budget-card-actions"><button class="table-action" type="button" data-budget-edit="${index}">Edit</button><button class="table-action delete-action" type="button" data-budget-delete="${index}">Delete</button></div></div><div class="budget-amounts"><strong>${formatMoney(spent, budget.currency || "AED")}</strong><span>of ${formatMoney(budget.amount, budget.currency || "AED")}</span></div><div class="budget-progress"><span class="${percent > 100 ? "over-budget" : ""}" style="width:${Math.min(percent, 100)}%"></span></div><p class="budget-remaining">${percent > 100 ? `${formatMoney(spent - budget.amount, budget.currency || "AED")} over budget` : `${formatMoney(budget.amount - spent, budget.currency || "AED")} remaining`}</p></article>`;
+    }).join("")
+    : '<div class="budget-empty"><h3>No budgets yet</h3><p>Create a category limit to start tracking your monthly spending.</p></div>';
+}
+
+document.querySelector("#budget-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  if (!event.currentTarget.reportValidity()) return;
+  const budget = {
+    category: document.querySelector("#budget-category").value,
+    amount: Number(document.querySelector("#budget-amount").value),
+    currency
+  };
+  if (editingBudgetIndex !== null) {
+    budgets[editingBudgetIndex] = budget;
+    editingBudgetIndex = null;
+    document.querySelector("#budget-submit").textContent = "Add budget";
+  } else {
+    const existingIndex = budgets.findIndex((item) => item.category === budget.category && (item.currency || "AED") === budget.currency);
+    if (existingIndex === -1) budgets.push(budget);
+    else budgets[existingIndex] = budget;
+  }
+  localStorage.setItem(`notebook-budgets-${currentUser.uid}`, JSON.stringify(budgets));
+  document.querySelector("#budget-amount").value = "";
+  renderBudgets();
+  showToast("Budget saved");
+});
+
+document.querySelector("#budget-list").addEventListener("click", (event) => {
+  const editButton = event.target.closest("[data-budget-edit]");
+  const deleteButton = event.target.closest("[data-budget-delete]");
+  if (editButton) {
+    editingBudgetIndex = Number(editButton.dataset.budgetEdit);
+    const budget = budgets[editingBudgetIndex];
+    if (!budget) return;
+    document.querySelector("#budget-category").value = budget.category;
+    document.querySelector("#budget-amount").value = budget.amount;
+    document.querySelector("#budget-submit").textContent = "Save budget";
+    document.querySelector("#budget-category").focus();
+  } else if (deleteButton) {
+    const index = Number(deleteButton.dataset.budgetDelete);
+    if (!budgets[index] || !confirm(`Delete the ${budgets[index].category} budget?`)) return;
+    budgets.splice(index, 1);
+    localStorage.setItem(`notebook-budgets-${currentUser.uid}`, JSON.stringify(budgets));
+    renderBudgets();
+    showToast("Budget deleted");
+  }
+});
+
+document.querySelector("#report-export").addEventListener("click", () => {
+  const previousFilter = transactionFilter;
+  const previousSearch = transactionSearch;
+  transactionFilter = "all";
+  transactionSearch = "";
+  document.querySelector("#transaction-filter").value = "all";
+  document.querySelector("#transaction-search").value = "";
+  document.querySelector("#export-transactions").click();
+  transactionFilter = previousFilter;
+  transactionSearch = previousSearch;
+  document.querySelector("#transaction-filter").value = previousFilter;
+  document.querySelector("#transaction-search").value = previousSearch;
+  renderTransactions();
+});
 
 function returnedCreditTotal(credit) {
   return roundCreditAmount((credit.returns || []).reduce((total, repayment) => total + Number(repayment.amount || 0), 0));
@@ -1376,19 +1710,32 @@ document.querySelector("#transaction-filter").addEventListener("change", (event)
   transactionFilter = event.target.value;
   renderTransactions();
 });
+document.querySelector("#transaction-sort").addEventListener("change", (event) => {
+  transactionSort = event.target.value;
+  renderTransactions();
+});
+document.querySelector("#transaction-search").addEventListener("input", (event) => {
+  transactionSearch = event.target.value.trim();
+  renderTransactions();
+});
 
 document.querySelector("#export-transactions").addEventListener("click", () => {
   const rows = [
-    ["Date", "Transaction", "Category", "Type", "Amount", "Currency"],
+    ["Date", "Transaction", "Category", "Type", "Amount", "Currency", "Payment method", "Notes", "Recurring"],
     ...transactions
-      .filter((item) => transactionFilter === "all" || item.type === transactionFilter)
+      .filter((item) => (transactionFilter === "all" || item.type === transactionFilter)
+        && (!transactionSearch || [item.name, item.category, item.type, item.paymentMethod, item.notes]
+          .some((value) => String(value || "").toLocaleLowerCase().includes(transactionSearch.toLocaleLowerCase()))))
       .map((item) => [
         item.dateISO || item.date,
         item.name || item.category,
         item.category,
         item.type,
         item.amount,
-        item.currency || "AED"
+        item.currency || "AED",
+        item.paymentMethod || "",
+        item.notes || "",
+        item.recurring === "monthly" ? "Monthly" : ""
       ])
   ];
   const csv = "\uFEFF" + rows
@@ -1416,6 +1763,14 @@ function escapeHtml(value) {
   })[character]);
 }
 
+function showToast(message) {
+  const toast = document.querySelector("#toast-message");
+  toast.textContent = message;
+  toast.classList.add("visible");
+  window.clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => toast.classList.remove("visible"), 2600);
+}
+
 function renderCategoryOptions(selectedCategory = "") {
   const select = document.querySelector("#dialog-category");
   select.replaceChildren();
@@ -1429,6 +1784,7 @@ function saveCategories() {
   localStorage.setItem(`notebook-categories-${currentUser.uid}`, JSON.stringify(transactionCategories));
   renderSettingsCategories();
   renderCategoryOptions();
+  renderBudgets();
 }
 
 function renderSettingsCategories() {
@@ -1467,16 +1823,26 @@ document.querySelector("#settings-save").addEventListener("click", async () => {
     await updateProfile(currentUser, { displayName: name });
     document.querySelector("#profile-name").textContent = name;
     document.querySelector("#profile-avatar").textContent = name.charAt(0).toUpperCase();
+    renderDashboard(activeDashboardPeriod, activeCustomRange);
   } catch (error) {
     window.alert(authErrorMessage(error.code));
   }
 });
 
+document.querySelector("#theme-toggle").addEventListener("change", (event) => {
+  const theme = event.target.checked ? "dark" : "light";
+  localStorage.setItem("notebook-theme", theme);
+  applyTheme(theme);
+  renderDashboard(activeDashboardPeriod, activeCustomRange);
+});
+
 document.querySelector("#currency-select").addEventListener("change", (event) => {
   currency = event.target.value;
   localStorage.setItem("notebook-currency", currency);
+  document.querySelector("#total-balance-currency").textContent = currency;
   renderDashboard(activeDashboardPeriod, activeCustomRange);
   renderTransactions();
+  renderBudgets();
 });
 
 const addDialog = document.querySelector("#add-dialog");
@@ -1494,20 +1860,28 @@ function openAddDialog(mode) {
   dialogMode = mode;
   editingTransactionIndex = null;
   const taskMode = mode === "task";
+  document.querySelector("#dialog-description").value = "";
+  document.querySelector("#dialog-payment-method").value = "";
+  document.querySelector("#dialog-notes").value = "";
+  document.querySelector("#dialog-recurring").checked = false;
   document.querySelector("#dialog-eyebrow").textContent = mode === "task" ? "Tasks" : "Money Tracker";
   document.querySelector("#dialog-title").textContent = mode === "task" ? "New task" : "New transaction";
   document.querySelector("#dialog-name").value = "";
   document.querySelector("#dialog-value").value = "";
   document.querySelector("#amount-field").hidden = taskMode;
+  document.querySelector("#transaction-name-field").hidden = taskMode;
   document.querySelector("#dialog-category").closest(".field").hidden = taskMode;
   document.querySelector("#dialog-type").closest(".field").hidden = taskMode;
   document.querySelector("#dialog-date").closest(".field").hidden = taskMode;
+  document.querySelector("#dialog-payment-method").closest(".field").hidden = taskMode;
+  document.querySelector("#dialog-notes").closest(".field").hidden = taskMode;
+  document.querySelector("#dialog-recurring").closest(".recurring-option").hidden = taskMode;
   document.querySelector("#task-name-field").hidden = !taskMode;
   document.querySelector("#dialog-name").required = taskMode;
   document.querySelector("#dialog-value").required = !taskMode;
   document.querySelector("#dialog-category").required = !taskMode;
   document.querySelector("#dialog-date").required = !taskMode;
-  document.querySelector("#dialog-currency").value = "AED";
+  document.querySelector("#dialog-currency").value = currency;
   document.querySelector("#dialog-type").value = "Expense";
   if (!taskMode) {
     renderCategoryOptions();
@@ -1525,6 +1899,14 @@ function openEditDialog(index) {
   document.querySelector("#dialog-title").textContent = "Edit transaction";
   document.querySelector("#task-name-field").hidden = true;
   document.querySelector("#amount-field").hidden = false;
+  document.querySelector("#transaction-name-field").hidden = false;
+  document.querySelector("#dialog-payment-method").closest(".field").hidden = false;
+  document.querySelector("#dialog-notes").closest(".field").hidden = false;
+  document.querySelector("#dialog-recurring").closest(".recurring-option").hidden = false;
+  document.querySelector("#dialog-description").value = item.name === item.category ? "" : item.name || "";
+  document.querySelector("#dialog-payment-method").value = item.paymentMethod || "";
+  document.querySelector("#dialog-notes").value = item.notes || "";
+  document.querySelector("#dialog-recurring").checked = item.recurring === "monthly";
   renderCategoryOptions(item.category);
   document.querySelector("#dialog-type").value = item.type;
   document.querySelector("#dialog-value").value = Math.abs(item.amount);
@@ -1649,15 +2031,23 @@ document.querySelector("#add-form").addEventListener("submit", (event) => {
     const category = document.querySelector("#dialog-category").value;
     const dateInput = document.querySelector("#dialog-date").value;
     const date = dateInput ? new Intl.DateTimeFormat("en",{month:"short",day:"2-digit"}).format(new Date(dateInput+"T00:00:00")) : "Today";
-    const signedAmount = type === "Income" ? amount : -amount;
+    const signedAmount = type === "Income" || type === "Transfer" ? amount : -amount;
+    const recurring = document.querySelector("#dialog-recurring").checked ? "monthly" : "once";
+    const previous = editingTransactionIndex === null ? null : transactions[editingTransactionIndex];
+    if (previous?.recurring === "monthly" && recurring !== "monthly") stopRecurringTransactionSeries(previous);
     const transaction = {
-      name: category,
+      name: document.querySelector("#dialog-description").value.trim() || category,
       category,
       date,
       dateISO: dateInput,
       type,
       amount: signedAmount,
-      currency: document.querySelector("#dialog-currency").value
+      currency: document.querySelector("#dialog-currency").value,
+      paymentMethod: document.querySelector("#dialog-payment-method").value,
+      notes: document.querySelector("#dialog-notes").value.trim(),
+      recurring,
+      recurrenceId: recurring === "monthly" ? previous?.recurrenceId || createLocalId() : "",
+      recurrenceDay: recurring === "monthly" ? previous?.recurrenceDay || Number(dateInput.slice(-2)) : 0
     };
     if (editingTransactionIndex === null) transactions.unshift(transaction);
     else transactions[editingTransactionIndex] = transaction;
@@ -1665,14 +2055,17 @@ document.querySelector("#add-form").addEventListener("submit", (event) => {
   if (dialogMode === "task") renderTasks();
   else {
     saveTransactions();
+    showToast(editingTransactionIndex === null ? "Transaction saved" : "Transaction updated");
   }
   addDialog.close();
 });
 
 function saveTransactions() {
+  ensureCurrentRecurringTransactions();
   localStorage.setItem(`notebook-transactions-${currentUser.uid}`, JSON.stringify(transactions));
   renderTransactions();
   renderDashboard(activeDashboardPeriod, activeCustomRange);
+  renderBudgets();
 }
 
 window.addEventListener("resize", () => {

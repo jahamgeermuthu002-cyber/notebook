@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <title>Notebook</title>
+    <title>NOTEBOOK | Personal Finance</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@700&display=swap" rel="stylesheet" />
@@ -222,9 +222,9 @@
   <body>
     <main id="auth-app" class="auth-app">
       <section class="auth-panel">
-        <div class="brand" aria-label="Notebook">
+        <div class="brand" aria-label="NOTEBOOK">
           <span class="brand-mark" aria-hidden="true"><span></span><span></span></span>
-          <span>Notebook</span>
+          <span>NOTEBOOK</span>
         </div>
 
         <div class="auth-content">
@@ -283,20 +283,31 @@
     <main id="dashboard-app" class="dashboard-app" hidden>
       <aside class="sidebar" id="mobile-navigation">
         <div class="brand sidebar-brand">
-          <span>Notebook</span>
+          <span>NOTEBOOK</span>
         </div>
         <nav class="nav-list" aria-label="Main navigation">
-          <button class="nav-item active" data-view="dashboard">Dashboard</button>
-          <button class="nav-item" data-view="money">Money Tracker</button>
-          <button class="nav-item" data-view="tasks">Tasks & Goals</button>
-          <button class="nav-item" data-view="credits">Credits</button>
-          <button class="nav-item" data-view="settings">Settings</button>
+          <button class="nav-item active" data-view="dashboard"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="11" width="7" height="10" rx="2"/><rect x="3" y="14" width="8" height="7" rx="2"/></svg></span><span>Dashboard</span></button>
+          <button class="nav-item" data-view="money" data-transaction-filter="all"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4z"/><path d="M4 9h16M8 15h4"/></svg></span><span>Transactions</span></button>
+          <button class="nav-item" data-view="money" data-transaction-filter="Expense"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 4v16M6 14l6 6 6-6"/></svg></span><span>Expenses</span></button>
+          <button class="nav-item" data-view="money" data-transaction-filter="Income"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 20V4m-6 6 6-6 6 6"/></svg></span><span>Income</span></button>
+          <button class="nav-item" data-view="budgets"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 19V5m0 14h16M8 15l3-4 3 2 5-7"/></svg></span><span>Budgets</span></button>
+          <button class="nav-item" data-view="savings"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 21s-8-4.4-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 6.6-8 11-8 11Z"/></svg></span><span>Savings goals</span></button>
+          <button class="nav-item" data-view="tasks"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/><path d="M20 13v6H4V5h11"/></svg></span><span>Tasks &amp; Payments</span></button>
+          <button class="nav-item" data-view="reports"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 19V5m0 14h16"/><path d="m7 15 4-4 3 2 5-6"/></svg></span><span>Reports</span></button>
+          <button class="nav-item" data-view="credits"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18m-13 5h4"/></svg></span><span>Credits</span></button>
+          <button class="nav-item" data-view="settings"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z"/><path d="m19.4 15 .1.1 1 1.7-1.7 2.9-2-.5a7.8 7.8 0 0 1-1.6.9l-.5 2h-3.4l-.5-2a7.8 7.8 0 0 1-1.6-.9l-2 .5-1.7-2.9 1-1.7a7.2 7.2 0 0 1 0-1.9l-1-1.7 1.7-2.9 2 .5a7.8 7.8 0 0 1 1.6-.9l.5-2h3.4l.5 2a7.8 7.8 0 0 1 1.6.9l2-.5 1.7 2.9-1 1.7a7.2 7.2 0 0 1-.1 1.9Z"/></svg></span><span>Settings</span></button>
         </nav>
         <div class="sidebar-bottom">
           <button class="nav-item" data-sign-out>Sign out</button>
           <div class="profile-mini"><div class="profile-avatar" id="profile-avatar">A</div><div><strong id="profile-name">Alex Morgan</strong><span>Personal account</span></div></div>
         </div>
       </aside>
+      <nav class="mobile-bottom-nav" aria-label="Quick navigation">
+        <button class="mobile-bottom-item active" type="button" data-mobile-view="dashboard"><span class="mobile-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="11" width="7" height="10" rx="2"/><rect x="3" y="14" width="8" height="7" rx="2"/></svg></span><span>Home</span></button>
+        <button class="mobile-bottom-item" type="button" data-mobile-view="money"><span class="mobile-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4z"/><path d="M4 9h16M8 15h4"/></svg></span><span>Activity</span></button>
+        <button class="mobile-bottom-item" type="button" data-mobile-view="tasks"><span class="mobile-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/><path d="M20 13v6H4V5h11"/></svg></span><span>Plans</span></button>
+        <button class="mobile-bottom-item" type="button" id="bottom-nav-more" aria-label="Open more pages" aria-controls="mobile-navigation" aria-expanded="false"><span class="mobile-nav-icon menu-dots" aria-hidden="true"></span><span>More</span></button>
+      </nav>
       <button class="mobile-nav-backdrop" id="mobile-nav-backdrop" type="button" aria-label="Close navigation" hidden></button>
 
       <section class="workspace">
@@ -309,6 +320,10 @@
             </div>
           </div>
           <div class="topbar-actions">
+            <button class="topbar-notifications" id="notifications-button" type="button" data-view-target="tasks" aria-label="Notifications: pending tasks and payments">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg>
+              <span class="notification-count" id="notification-count">0</span>
+            </button>
             <select class="currency-select" id="currency-select" aria-label="Currency">
               <option value="AED">AED</option>
               <option value="INR">INR</option>
@@ -321,17 +336,20 @@
         <div class="view active dashboard-view" id="view-dashboard">
           <section class="dashboard-overview-heading">
             <div>
-              <p class="dashboard-eyebrow">OVERVIEW</p>
-              <h2>Your financial snapshot</h2>
-              <p>Income, spending, and plans in one place.</p>
+              <p class="dashboard-eyebrow">YOUR OVERVIEW</p>
+              <h2 id="dashboard-greeting">Good morning</h2>
+              <p>Here’s your money at a glance.</p>
             </div>
+            <article class="total-balance-card"><span>Total balance</span><strong id="total-balance">$0</strong><small>Across your <span id="total-balance-currency">AED</span> activity</small></article>
           </section>
           <section class="filter-row">
             <div class="period-tabs" id="period-tabs">
-              <button data-period="daily" class="active">Daily</button>
-              <button data-period="week">Last week</button>
-              <button data-period="month">Last month</button>
+              <button data-period="daily" class="active">Today</button>
+              <button data-period="week">This week</button>
+              <button data-period="month">This month</button>
+              <button data-period="lastMonth">Last month</button>
               <button data-period="6months">Last 6 months</button>
+              <button data-period="year">This year</button>
               <button data-period="monthly">Monthly</button>
             </div>
             <select class="month-select" id="month-select" aria-label="Select month" hidden>
@@ -361,6 +379,7 @@
             <article class="summary-card income-card"><div><p>Income</p><strong id="income-total">$8,240</strong><span class="summary-period">For selected dates</span></div></article>
             <article class="summary-card expense-card"><div><p>Expenses</p><strong id="expense-total">$5,180</strong><span class="summary-period">For selected dates</span></div></article>
             <article class="summary-card balance-card"><div><p>Net balance</p><strong id="balance-total">$3,060</strong><span class="summary-period">Income minus expenses</span></div></article>
+            <article class="summary-card savings-card"><div><p>Savings</p><strong id="savings-total">$0</strong><span class="summary-period">Across your savings goals</span></div></article>
           </section>
           <section class="dashboard-counts">
             <button type="button" class="dashboard-count-card" data-view-target="tasks"><div><span>Pending tasks & payments</span><strong id="pending-task-count">0</strong></div><span class="dashboard-count-link">View tasks</span></button>
@@ -403,9 +422,33 @@
         </div>
 
         <div class="view" id="view-money">
-          <section class="section-toolbar"><div><h2>Money Tracker</h2><p>Review your income and spending.</p></div><div class="money-toolbar-actions"><select id="transaction-filter" aria-label="Filter income and expense transactions"><option value="all">All transactions</option><option value="Income">Income</option><option value="Expense">Expenses</option></select><button class="add-button" id="add-transaction">Add transaction</button></div></section>
+          <section class="section-toolbar"><div><h2>Transactions</h2><p>Review your income and spending.</p></div><div class="money-toolbar-actions"><label class="sr-only" for="transaction-search">Search transactions</label><input id="transaction-search" class="transaction-search" type="search" placeholder="Search transactions" /><select id="transaction-filter" aria-label="Filter transactions"><option value="all">All types</option><option value="Income">Income</option><option value="Expense">Expenses</option><option value="Transfer">Transfers</option><option value="Savings">Savings</option></select><select id="transaction-sort" aria-label="Sort transactions"><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="highest">Highest amount</option><option value="lowest">Lowest amount</option></select><button class="add-button" id="add-transaction">Add transaction</button></div></section>
           <section class="table-card"><table><thead><tr><th>Date</th><th>Transaction</th><th>Category</th><th>Type</th><th class="align-right">Amount</th><th class="align-right">Actions</th></tr></thead><tbody id="transaction-table"></tbody></table></section>
           <div class="export-row"><button class="export-button" id="export-transactions" type="button">Export transactions (CSV)</button></div>
+        </div>
+
+        <div class="view" id="view-budgets">
+          <section class="section-toolbar"><div><h2>Monthly budgets</h2><p>Set category limits and keep this month on track.</p></div></section>
+          <form class="budget-create-form" id="budget-form">
+            <label for="budget-category">Category<select id="budget-category" required></select></label>
+            <label for="budget-amount">Monthly limit<input id="budget-amount" type="number" min="0.01" step="0.01" required placeholder="0.00" /></label>
+            <button class="add-button" id="budget-submit" type="submit">Add budget</button>
+          </form>
+          <section class="budget-grid" id="budget-list" aria-live="polite"></section>
+        </div>
+
+        <div class="view" id="view-savings">
+          <section class="section-toolbar"><div><h2>Savings goals</h2><p>Build toward what matters, one contribution at a time.</p></div><button class="add-button" type="button" data-add-goal>Add goal</button></section>
+          <section class="savings-goal-list table-card" id="savings-goal-list"></section>
+        </div>
+
+        <div class="view" id="view-reports">
+          <section class="section-toolbar"><div><h2>Reports</h2><p>Your income and expenses over the last six months.</p></div><button class="secondary-button" type="button" id="report-export">Export transactions</button></section>
+          <section class="report-summary" aria-live="polite">
+            <article class="chart-card report-chart-card"><div class="card-heading"><div><p>Cash flow</p><h2>Monthly overview</h2></div><div class="chart-legend"><span><i class="income-dot"></i>Income</span><span><i class="expense-dot"></i>Expenses</span></div></div><canvas id="report-cashflow-chart" height="250"></canvas></article>
+            <article class="chart-card report-chart-card"><div class="card-heading"><div><p>Savings</p><h2>Savings growth</h2></div></div><canvas id="report-savings-chart" height="250"></canvas></article>
+            <article class="chart-card report-totals-card"><div class="card-heading"><div><p>Summary</p><h2>Last six months</h2></div></div><div id="report-monthly-totals"></div></article>
+          </section>
         </div>
 
         <div class="view" id="view-tasks">
@@ -425,7 +468,7 @@
 
         <div class="view" id="view-settings">
           <section class="section-toolbar"><div><h2>Settings</h2><p>Manage your account preferences.</p></div></section>
-          <section class="settings-card"><div class="settings-row"><div><strong>Profile name</strong><span>Shown across your notebook</span></div><input id="settings-name" value="Alex Morgan" /></div><div class="settings-row"><div><strong>Email notifications</strong><span>Weekly reports and reminders</span></div><label class="switch"><input type="checkbox" checked /><span></span></label></div><button class="primary-button settings-save" id="settings-save">Save changes</button><button class="secondary-button settings-sign-out" type="button" data-sign-out>Sign out</button></section>
+          <section class="settings-card"><div class="settings-row"><div><strong>Profile name</strong><span>Shown across your notebook</span></div><input id="settings-name" value="Alex Morgan" /></div><div class="settings-row"><div><strong>Dark appearance</strong><span>Use a darker palette across Notebook</span></div><label class="switch"><input id="theme-toggle" type="checkbox" /><span></span></label></div><div class="settings-row"><div><strong>Email notifications</strong><span>Weekly reports and reminders</span></div><label class="switch"><input type="checkbox" checked /><span></span></label></div><button class="primary-button settings-save" id="settings-save">Save changes</button><button class="secondary-button settings-sign-out" type="button" data-sign-out>Sign out</button></section>
           <section class="category-management">
             <h2>Transaction categories</h2>
             <p>Create categories that will appear in the transaction form.</p>
@@ -455,9 +498,13 @@
         <p class="eyebrow" id="dialog-eyebrow">Add item</p>
         <h2 id="dialog-title">New transaction</h2>
         <div class="field amount-row" id="amount-field"><div><label for="dialog-value">Amount</label><input id="dialog-value" type="number" min="0.01" step="0.01" /></div><div><label for="dialog-currency">Currency</label><select id="dialog-currency"><option value="AED">AED</option><option value="INR">INR</option></select></div></div>
+        <div class="field" id="transaction-name-field"><label for="dialog-description">Description</label><input id="dialog-description" maxlength="80" placeholder="e.g. Weekly groceries" /></div>
         <div class="field"><label for="dialog-category">Category</label><select id="dialog-category" required></select></div>
-        <div class="field"><label for="dialog-type">Type</label><select id="dialog-type"><option value="Expense">Expense</option><option value="Income">Income</option></select></div>
+        <div class="field"><label for="dialog-type">Type</label><select id="dialog-type"><option value="Expense">Expense</option><option value="Income">Income</option><option value="Transfer">Transfer</option><option value="Savings">Savings</option></select></div>
         <div class="field"><label for="dialog-date">Date</label><input id="dialog-date" type="date" required /></div>
+        <div class="field"><label for="dialog-payment-method">Payment method</label><select id="dialog-payment-method"><option value="">Not specified</option><option>Cash</option><option>Debit card</option><option>Credit card</option><option>Bank transfer</option><option>Digital wallet</option></select></div>
+        <div class="field"><label for="dialog-notes">Notes</label><textarea class="planner-note" id="dialog-notes" maxlength="240" placeholder="Add a note (optional)"></textarea></div>
+        <label class="recurring-option"><input id="dialog-recurring" type="checkbox" /> Repeat monthly</label>
         <div class="field" id="task-name-field" hidden><label for="dialog-name">Task name</label><input id="dialog-name" /></div>
         <button class="primary-button" id="dialog-submit" type="submit">Save</button>
       </form>
@@ -522,6 +569,7 @@
       </form>
     </dialog>
     <dialog id="reset-dialog"><form method="dialog"><button class="dialog-close" value="cancel" aria-label="Close">×</button><p class="eyebrow">Account recovery</p><h2>Reset your password</h2><p class="dialog-copy">Enter your email and we'll send you a reset link.</p><div class="field"><label for="reset-email">Email address</label><input id="reset-email" type="email" autocomplete="email" placeholder="you@example.com" required /></div><button class="primary-button" id="send-reset" type="button">Send reset link</button></form></dialog>
+    <div class="toast-message" id="toast-message" role="status" aria-live="polite"></div>
 
     <script type="module" src="script.js"></script>
   </body>
