@@ -526,3 +526,85 @@ dialog{width:min(440px,calc(100% - 32px));border:0;border-radius:16px;padding:0;
     box-shadow:0 -6px currentColor,0 6px currentColor;
   }
 }
+
+/* Teal dashboard accent */
+.dashboard-app{
+  --dashboard-accent:#0f766e;
+  --dashboard-accent-dark:#115e59;
+  --dashboard-accent-soft:#ccfbf1;
+  --dashboard-accent-shadow:rgba(15,118,110,.18);
+}
+.dashboard-app .add-button,
+.dashboard-app .primary-button,
+.dashboard-app .notification-count,
+.dashboard-app .profile-avatar,
+.dashboard-app .preview-avatar,
+.dashboard-app .task-check:checked,
+.dashboard-app .switch input:checked+span,
+.dashboard-app .custom-progress span,
+.dashboard-app .custom-task-check,
+.dashboard-app .custom-quick-actions button{
+  background-color:var(--dashboard-accent);
+}
+.dashboard-app .add-button,
+.dashboard-app .primary-button,
+.dashboard-app .custom-quick-actions button,
+.dashboard-app .dashboard-edit-button.active,
+.dashboard-app .preset-chip.active,
+.dashboard-app .nav-item.active,
+.dashboard-app .mobile-bottom-item.active,
+.dashboard-app .dashboard-count-link,
+.dashboard-app .view-link,
+.dashboard-app .text-button,
+.dashboard-app .table-action,
+.dashboard-app .eyebrow,
+.dashboard-app .dashboard-eyebrow{
+  color:var(--dashboard-accent);
+}
+.dashboard-app .nav-item.active,
+.dashboard-app .preset-chip.active,
+.dashboard-app .dashboard-edit-button.active,
+.dashboard-app .period-tabs button.active,
+.dashboard-app .task-filter-row button.active,
+.dashboard-app .brand-mark,
+.dashboard-app .transaction-dot,
+.dashboard-app .nav-item.active,
+.dashboard-app .mobile-bottom-item.active,
+.dashboard-app .table-action{
+  background-color:var(--dashboard-accent-soft);
+}
+.dashboard-app .custom-quick-actions button{
+  border-color:var(--dashboard-accent);
+  color:#fff;
+}
+.dashboard-app .nav-item.active{
+  border-left-color:var(--dashboard-accent-dark);
+  color:var(--dashboard-accent-dark);
+}
+.dashboard-app .preset-chip.active,
+.dashboard-app .dashboard-edit-button.active,
+.dashboard-app .task-filter-row button.active,
+.dashboard-app .field input:focus,
+.dashboard-app .settings-row input:focus,
+.dashboard-app .widget-resize-handle:focus-visible,
+.dashboard-app .widget-move-handle:focus-visible{
+  border-color:var(--dashboard-accent);
+  box-shadow:0 0 0 3px rgba(15,118,110,.09);
+}
+.dashboard-app .balance-card,
+.dashboard-app .credit-score{
+  background:linear-gradient(135deg,var(--dashboard-accent-dark),var(--dashboard-accent));
+  box-shadow:0 8px 22px var(--dashboard-accent-shadow);
+}
+.dashboard-app .income-dot,
+.dashboard-app .goal-bar span,
+.dashboard-app .task-row.done .task-check,
+.dashboard-app .switch input:checked+span,
+.dashboard-app .brand-mark span:first-child,
+.dashboard-app .transaction-dot,
+.dashboard-app .progress-track span{
+  background:var(--dashboard-accent);
+}
+.dashboard-app .income-dot{
+  background:var(--dashboard-accent);
+}

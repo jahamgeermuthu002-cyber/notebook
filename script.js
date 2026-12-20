@@ -83,7 +83,7 @@ let stickyNotes = [];
 let editingStickyNoteIndex = null;
 
 const defaultGoals = [
-  { name: "Emergency fund", current: 4200, target: 6000, color: "#7167df" },
+  { name: "Emergency fund", current: 4200, target: 6000, color: "#0f766e" },
   { name: "New laptop", current: 1100, target: 1800, color: "#f1a3aa" },
   { name: "Summer trip", current: 2300, target: 4000, color: "#72b69a" }
 ];
@@ -1109,7 +1109,7 @@ function drawCashflowChart(data, chartType = dashboardCharts.cashflow.type, canv
   canvas.height = chartHeight * dpr;
   const ctx = canvas.getContext("2d");
   const chartTheme = getComputedStyle(document.documentElement);
-  const incomeColor = chartTheme.getPropertyValue("--chart-income").trim() || "#47a37b";
+  const incomeColor = chartTheme.getPropertyValue("--chart-income").trim() || "#0f766e";
   const expenseColor = chartTheme.getPropertyValue("--chart-expense").trim() || "#d96d79";
   const incomeFill = chartTheme.getPropertyValue("--chart-income-fill").trim() || "rgba(71,163,123,.2)";
   const expenseFill = chartTheme.getPropertyValue("--chart-expense-fill").trim() || "rgba(217,109,121,.18)";
@@ -1230,7 +1230,7 @@ function dashboardExpenseCategories() {
     const category = transaction.category || "Other";
     totals.set(category, (totals.get(category) || 0) + Math.abs(Number(transaction.amount) || 0));
   });
-  const palette = ["#6c63d9", "#6db69a", "#e6858f", "#85a7df", "#e4b66b", "#9d8bd8", "#80b6c1"];
+  const palette = ["#0f766e", "#14b8a6", "#5eead4", "#2dd4bf", "#99f6e4", "#115e59", "#99c2bd"];
   const entries = [...totals.entries()].sort((a, b) => b[1] - a[1]);
   const total = entries.reduce((sum, [, amount]) => sum + amount, 0);
   return entries.map(([name, amount], index) => ({
@@ -1303,7 +1303,7 @@ function renderGoals() {
     ? goals.map((goal) => {
       const percent = goal.target > 0 ? Math.round(goal.current / goal.target * 100) : 0;
       const progress = Math.min(percent, 100);
-      return `<div class="goal-item"><div class="goal-top"><span>${escapeHtml(goal.name)}</span><strong>${percent}%</strong></div><div class="goal-bar"><span style="width:${progress}%;background:${goal.color || "#7167df"}"></span></div><div class="goal-meta">${formatMoney(goal.current, goal.currency || "AED")} of ${formatMoney(goal.target, goal.currency || "AED")}</div></div>`;
+      return `<div class="goal-item"><div class="goal-top"><span>${escapeHtml(goal.name)}</span><strong>${percent}%</strong></div><div class="goal-bar"><span style="width:${progress}%;background:${goal.color || "#0f766e"}"></span></div><div class="goal-meta">${formatMoney(goal.current, goal.currency || "AED")} of ${formatMoney(goal.target, goal.currency || "AED")}</div></div>`;
     }).join("")
     : "<p>No goals yet. Add a goal to start tracking progress.</p>";
   document.querySelector("#goal-list").innerHTML = dashboardGoals;
@@ -1313,7 +1313,7 @@ function renderGoals() {
       const percent = goal.target > 0 ? Math.round(goal.current / goal.target * 100) : 0;
       const progress = Math.min(percent, 100);
       const history = (goal.contributions || []).slice(-3).reverse().map((entry) => `<div class="goal-meta">${formatMoney(entry.amount, goal.currency || "AED")} · ${escapeHtml(formatDateLabel(entry.date))}${entry.note ? ` · ${escapeHtml(entry.note)}` : ""}</div>`).join("");
-      return `<div class="goal-item-full"><div class="goal-top"><strong>${escapeHtml(goal.name)}</strong><strong>${percent}%</strong></div><div class="goal-meta">${formatMoney(goal.current, goal.currency || "AED")} saved of ${formatMoney(goal.target, goal.currency || "AED")} · Target date: ${escapeHtml(formatDateLabel(goal.targetDate))}</div><div class="goal-bar"><span style="width:${progress}%;background:${goal.color || "#7167df"}"></span></div>${history ? `<div class="goal-history">${history}</div>` : ""}<div class="goal-actions"><button class="table-action" data-goal-contribute="${index}">Add money</button><button class="table-action" data-goal-edit="${index}">Edit</button><button class="table-action delete-action" data-goal-delete="${index}">Delete</button></div></div>`;
+      return `<div class="goal-item-full"><div class="goal-top"><strong>${escapeHtml(goal.name)}</strong><strong>${percent}%</strong></div><div class="goal-meta">${formatMoney(goal.current, goal.currency || "AED")} saved of ${formatMoney(goal.target, goal.currency || "AED")} · Target date: ${escapeHtml(formatDateLabel(goal.targetDate))}</div><div class="goal-bar"><span style="width:${progress}%;background:${goal.color || "#0f766e"}"></span></div>${history ? `<div class="goal-history">${history}</div>` : ""}<div class="goal-actions"><button class="table-action" data-goal-contribute="${index}">Add money</button><button class="table-action" data-goal-edit="${index}">Edit</button><button class="table-action delete-action" data-goal-delete="${index}">Delete</button></div></div>`;
     }).join("")
     : "<p>No goals yet. Add your first savings goal.</p>";
   document.querySelector("#all-goals").innerHTML = fullGoals;
@@ -2168,7 +2168,7 @@ document.querySelector("#planner-form").addEventListener("submit", (event) => {
       target: Number(amountValue),
       targetDate: document.querySelector("#planner-date").value,
       currency: document.querySelector("#planner-currency").value,
-      color: existing?.color || ["#7167df", "#f1a3aa", "#72b69a"][goals.length % 3],
+      color: existing?.color || ["#0f766e", "#14b8a6", "#72b69a"][goals.length % 3],
       contributions: existing?.contributions || []
     };
     if (plannerEditIndex === null) goals.unshift(goal);
