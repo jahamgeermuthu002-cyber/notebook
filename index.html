@@ -395,6 +395,28 @@
             <button type="button" class="dashboard-count-card" data-view-target="tasks"><div><span>Active savings goals</span><strong id="active-goal-count">0</strong></div><span class="dashboard-count-link">View goals</span></button>
           </section>
 
+          <section class="dashboard-custom-toolbar" aria-label="Customize dashboard">
+            <div class="dashboard-presets" role="group" aria-label="Dashboard layouts">
+              <button type="button" class="preset-chip" data-dashboard-preset="overview">Overview</button>
+              <button type="button" class="preset-chip" data-dashboard-preset="finance">Finance Focus</button>
+              <button type="button" class="preset-chip" data-dashboard-preset="productivity">Tasks & Goals</button>
+            </div>
+            <div class="dashboard-widget-actions">
+              <label class="sr-only" for="dashboard-add-widget">Add a dashboard widget</label>
+              <select id="dashboard-add-widget">
+                <option value="">Add widget</option>
+                <option value="chart">Custom chart</option>
+                <option value="kpi">KPI card</option>
+                <option value="todos">To-do list</option>
+                <option value="goals">Goals</option>
+                <option value="credits">Credits</option>
+                <option value="recent_tx">Recent transactions</option>
+                <option value="scratchpad">Quick notes</option>
+                <option value="quick_actions">Quick actions</option>
+              </select>
+              <button type="button" class="secondary-button dashboard-edit-button" id="dashboard-edit-layout">Edit layout</button>
+            </div>
+          </section>
           <section class="dashboard-grid">
             <article class="chart-card cashflow-card dashboard-widget" data-dashboard-widget="cashflow">
               <div class="card-heading"><div><p>Cash flow</p><h2>Income vs. expenses</h2></div><div class="chart-legend"><span><i class="income-dot"></i>Income</span><span><i class="expense-dot"></i>Expense</span></div></div>

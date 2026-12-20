@@ -10,6 +10,14 @@ Run the app from a local web server (not `file://`) so the Firebase modules can
 load. The Firebase web API key is a public project identifier; protect your
 Firebase resources with appropriate security rules and API key restrictions.
 
+## Dashboard customization
+
+Use the dashboard layout presets or add widgets for charts, KPIs, tasks, goals,
+credits, recent transactions, quick notes, and quick actions. **Edit layout**
+lets you reorder, resize, or remove widgets. Layouts and quick notes are saved
+in this browser per signed-in account. Charts use the app's built-in cash-flow
+and spending styles.
+
 ## Push notification device registration
 
 The app can register the current browser for Firebase Cloud Messaging after a

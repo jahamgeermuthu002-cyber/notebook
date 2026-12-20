@@ -36,6 +36,9 @@ const firebaseVapidKey = "BDhdFMGZrAYB7MUgZHRmNMR35yaSqHcAPEfPP_6RaOIRC06KsIhAp1
 let currentUser = null;
 let messagingInstance = null;
 let foregroundMessageListenerAttached = false;
+window.addEventListener("notebook-dashboard-ready", () => {
+  if (currentUser) window.NotebookDashboard?.init(currentUser.uid);
+});
 localStorage.removeItem("notebook-account");
 
 const authApp = document.querySelector("#auth-app");
@@ -397,6 +400,7 @@ function enterDashboard(name) {
   renderSettingsCategories();
   renderBudgets();
   updatePushNotificationStatus();
+  window.NotebookDashboard?.init(currentUser.uid);
 }
 
 document.querySelectorAll(".nav-item[data-view]").forEach((button) => {
@@ -671,6 +675,38 @@ function renderDashboard(period, customRange) {
   });
   if (document.querySelector("#view-reports").classList.contains("active")) renderReports();
   if (document.querySelector("#view-budgets").classList.contains("active")) renderBudgets();
+  window.NotebookDashboard?.render({
+    metrics: {
+      balance: { label: "Net balance", value: formatMoney(income - expense) },
+      income: { label: "Income", value: formatMoney(income) },
+      expenses: { label: "Expenses", value: formatMoney(expense) },
+      savings: { label: "Savings", value: formatMoney(savings) },
+      pendingTasks: { label: "Pending tasks", value: String(tasks.filter((task) => !task.done).length) },
+      activeGoals: { label: "Active goals", value: String(goals.filter((goal) => goal.current < goal.target).length) }
+    },
+    enabledWidgets: {
+      cashflow: dashboardCharts.cashflow.enabled,
+      spending: dashboardCharts.spending.enabled
+    },
+    tasks,
+    goals,
+    credits,
+    transactions,
+    formatMoney,
+    formatDate: formatDateLabel,
+    drawCashflow: (canvas, type) => drawCashflowChart(chartData, type, canvas),
+    drawSpending: (canvas, type, categoryList) => drawSpendingChart(canvas, type, categoryList),
+    redrawCashflow: () => drawCashflowChart(chartData),
+    redrawSpending: () => drawSpendingChart(),
+    onCompleteTask: openTaskCompleteDialog,
+    actions: {
+      transaction: () => openAddDialog("transaction"),
+      task: () => openPlannerDialog("task"),
+      goal: () => openPlannerDialog("goal"),
+      credit: () => openCreditDialog(),
+      note: () => openStickyNoteDialog()
+    }
+  });
 }
 
 function renderReports() {
@@ -1400,6 +1436,7 @@ function saveGoals() {
 function saveTasks() {
   localStorage.setItem(`notebook-tasks-${currentUser.uid}`, JSON.stringify(tasks));
   renderTasks();
+  renderDashboard(activeDashboardPeriod, activeCustomRange);
 }
 
 function createLocalId() {
@@ -1676,6 +1713,7 @@ function renderCredits() {
 function saveCredits() {
   localStorage.setItem(`notebook-credits-${currentUser.uid}`, JSON.stringify(credits));
   renderCredits();
+  renderDashboard(activeDashboardPeriod, activeCustomRange);
 }
 
 function renderStickyNotes() {
@@ -1691,6 +1729,7 @@ function renderStickyNotes() {
 function saveStickyNotes() {
   localStorage.setItem(`notebook-notes-${currentUser.uid}`, JSON.stringify(stickyNotes));
   renderStickyNotes();
+  renderDashboard(activeDashboardPeriod, activeCustomRange);
 }
 
 const stickyNoteDialog = document.querySelector("#sticky-note-dialog");
